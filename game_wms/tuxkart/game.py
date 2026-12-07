@@ -22,8 +22,11 @@ LINE_METERS = 30  # --start line: the newest real frame is at most this far past
 
 
 def newest_checkpoint(run_dir="runs/base-100k"):
-    numbered = sorted(Path(run_dir).glob("ckpt_*.pt"))
-    return numbered[-1] if numbered else Path(run_dir) / "ckpt.pt"
+    """The most recently written checkpoint: train.py keeps overwriting ckpt.pt and may also
+    keep numbered ones (ckpt_<step>.pt), so compare write times, not names (as text,
+    ckpt_5000 sorts after ckpt_10000)."""
+    found = [p for p in Path(run_dir).glob("ckpt*.pt") if p.name == "ckpt.pt" or p.stem[5:].isdigit()]
+    return max(found, key=lambda p: p.stat().st_mtime) if found else Path(run_dir) / "ckpt.pt"
 
 
 def race_starts(ds, offset, n_context):
@@ -89,7 +92,9 @@ class Game:
     def restart(self):
         """Start again from one second of real, normal racing from a held-out episode.
         Returns the last real frame as an image."""
-        s = int(self.rng.choice(self.starts))
+        if not len(self.starts):
+            raise ValueError("no held-out second of normal racing to start from in the val split")
+        s = self.start_frame = int(self.rng.choice(self.starts))
         lat = self.stats.normalize(torch.from_numpy(self.val.latents[s:s + N_CONTEXT].astype(np.float32)))
         act = torch.from_numpy(self.val.actions[s - 1:s + N_CONTEXT - 1].astype(np.float32))
         self.frames, self.keys = list(lat.cuda().unbind(0)), list(act.cuda().unbind(0))

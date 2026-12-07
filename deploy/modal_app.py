@@ -101,9 +101,6 @@ class Model:
         self.mean = torch.tensor(stats["mean"], device="cuda")[:, None, None]
         self.std = torch.tensor(stats["std"], device="cuda")[:, None, None]
         self.starts = {k: v.float().cuda() for k, v in torch.load(path / "starts.pt", weights_only=True).items()}
-        # The keys held during each start's frames, for games whose starts are mid-run (optional); kart starts are parked, keys all up.
-        f = path / "start_keys.pt"
-        self.start_keys = {k: v.float().cuda() for k, v in torch.load(f, weights_only=True).items()} if f.exists() else {}
 
 
 def track(event, distinct_id, props):
@@ -131,8 +128,6 @@ class PlayerCore:
         meta = json.loads((bundle / "meta.json").read_text())
         models = {d: Model(bundle / "models" / d) for d in sorted({t["model"] for t in meta["tracks"]})}
         self.model_of = {t["id"]: models[t["model"]] for t in meta["tracks"]}  # course -> its model
-        # Levels that start from a random one of their starts each time (meta "random_start"), not a chosen kart.
-        self.random_start = {t["id"] for t in meta["tracks"] if t.get("random_start")}
         self.starts = {k: v for m in models.values() for k, v in m.starts.items()}
         self.n_keys = max(m.n_keys for m in models.values())  # the most any game uses; each model takes its own
         self.vae = AutoencoderKL.from_pretrained(bundle / "vae", torch_dtype=torch.bfloat16).cuda().eval()
@@ -166,28 +161,21 @@ class PlayerCore:
         return buf.getvalue()
 
     def valid(self, kart):
-        """A start key ("<track>.<kart>") or a random-start level's id."""
-        return isinstance(kart, str) and (kart in self.starts or kart in self.random_start)
+        """A start key: "<track>.<kart>"."""
+        return isinstance(kart, str) and kart in self.starts
 
     def restart(self, race, kart=None):
-        """Back to the start line, parked, with `kart` (default: the race's); for a random-start
-        level, back to one of its starts at random."""
-        import random
+        """Back to the start line, parked (keys all up), with `kart` (default: the race's)."""
         import torch
 
         if self.valid(kart):
             race.track = kart.split(".")[0]
             race.kart = kart
-        if race.track in self.random_start:
-            race.kart = random.choice([k for k in self.starts if k.split(".")[0] == race.track])
         race.model = self.model_of[race.track]
         race.frames = list(self.starts[race.kart].unbind(0))
-        if race.kart in race.model.start_keys:
-            race.keys = list(race.model.start_keys[race.kart].unbind(0))
-        else:
-            race.keys = [torch.zeros(race.model.n_keys, device="cuda") for _ in range(N_CONTEXT)]
+        race.keys = [torch.zeros(race.model.n_keys, device="cuda") for _ in range(N_CONTEXT)]
         race.kart_index = None
-        if race.model.net.kart_embed is not None and race.track not in self.random_start:
+        if race.model.net.kart_embed is not None:
             race.kart_index = torch.tensor([self.karts.index(race.kart.split(".")[-1])], device="cuda")
         with torch.no_grad():
             return self.decode(race.frames[-1][None], race.model)

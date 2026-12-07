@@ -87,7 +87,7 @@ def _run_episode(idx):
                 fps=args.fps, res=args.res, render="256x192 top screen squeezed to square",
                 seed=args.seed, episode=idx, focus=args.focus, warmup=warmup, track_length=_track.length,
                 action_keys=ACTION_KEYS, modes=MODES, style=style.to_dict())
-    tmp = path.with_suffix(".tmp.npz")
+    tmp = path.with_name(f".{path.stem}.tmp.npz")  # hidden, so ep_*.npz never matches a half-written file
     np.savez_compressed(tmp, **ep, meta=np.array(json.dumps(meta)))
     os.replace(tmp, path)
     return idx, T

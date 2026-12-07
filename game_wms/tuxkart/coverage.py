@@ -115,7 +115,7 @@ def main():
     p.add_argument("data", type=Path, help="directory of episodes")
     p.add_argument("--map", type=Path, help="output PNG (default: <data>/coverage.png)")
     args = p.parse_args()
-    paths = sorted(args.data.glob("ep_*.npz"))
+    paths = sorted(p for p in args.data.glob("ep_*.npz") if ".tmp" not in p.name)
     if not paths:
         raise SystemExit(f"no episodes in {args.data}")
     eps = load(paths)

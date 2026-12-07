@@ -293,11 +293,18 @@ class Server:
             async for m in ws:
                 if m.type != WSMsgType.TEXT:
                     continue
-                data = json.loads(m.data)
-                if "keys" in data:
-                    held[:] = [1 if k else 0 for k in data["keys"][:n_keys]] + [0] * (n_keys - len(data["keys"]))
-                if "cmd" in data:
-                    commands.append(data["cmd"])
+                # A malformed message is skipped; letting it end this task would freeze the held keys.
+                try:
+                    data = json.loads(m.data)
+                    if not isinstance(data, dict):
+                        continue
+                    if isinstance(data.get("keys"), list):
+                        keys = data["keys"][:n_keys]
+                        held[:] = [1 if k else 0 for k in keys] + [0] * (n_keys - len(keys))
+                    if isinstance(data.get("cmd"), str):
+                        commands.append(data["cmd"])
+                except ValueError:
+                    continue
 
         reader = asyncio.create_task(receive())
         g, fps, n = self.game, 0.0, 0

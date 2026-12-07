@@ -122,7 +122,7 @@ def _run_episode(idx):
         warmup=warmup, track_length=trk.length,
         action_keys=ACTION_KEYS, modes=MODES, style=style.to_dict(),
     )
-    tmp = path.with_suffix(".tmp.npz")
+    tmp = path.with_name(f".{path.stem}.tmp.npz")  # hidden, so ep_*.npz never matches a half-written file
     np.savez_compressed(
         tmp, frames=frames, actions=actions, location=location, velocity=velocity,
         rotation=rotation, distance=distance, lap_distance=lap_distance,

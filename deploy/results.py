@@ -38,7 +38,7 @@ def load(path):
     ck = torch.load(path, map_location="cuda", weights_only=True)
     a = ck["args"]
     model = build_model(a["preset"], max_frames=a["clip_len"], latent_size=a["latent_size"], n_actions=a["n_actions"],
-                        n_karts=a["n_karts"]).cuda().eval()
+                        n_karts=int(a.get("n_karts") or 0)).cuda().eval()  # older checkpoints have none
     model.load_state_dict(ck["ema"])
     return model, LatentStats(a.get("stats") or a["data"]), ck["step"]
 
@@ -59,11 +59,12 @@ def main():
         name, data, single = COURSES[t]
         ds = ClipDataset(data, "val", clip_len=16)
         rng = np.random.default_rng(0)
-        eps = rng.choice(ds.n_episodes, N_CLIPS, replace=False)
+        long_eps = [e for e, (a, b) in enumerate(ds.bounds) if b - a - 1 >= N_CTX + N_GEN]  # long enough to compare
+        eps = rng.choice(long_eps, N_CLIPS, replace=len(long_eps) < N_CLIPS)
         clips = [ds.get_long_clip(e, N_CTX + N_GEN, q) for e, q in zip(eps, rng.uniform(0.1, 0.9, N_CLIPS))]
         raw = ds.stats.denormalize(torch.stack([c[0] for c in clips])).cuda()  # back to VAE latents
         keys = torch.stack([c[1] for c in clips]).cuda()
-        karts = torch.tensor([ds.episode_kart(e) for e in eps]).cuda()
+        karts = None if ds.kart is None else torch.tensor([ds.episode_kart(e) for e in eps]).cuda()
         real = decode(ds.stats.normalize(raw), ds.stats)
         runs = [(f"this model, {args.steps} steps (as played)", args.ckpt, args.steps)]
         if args.steps != 10:
@@ -75,7 +76,8 @@ def main():
             model, stats, _ = load(path)
             g = torch.Generator(device="cuda").manual_seed(0)
             with torch.autocast("cuda", dtype=torch.bfloat16):
-                gen = generate(model, stats.normalize(raw[:, :N_CTX]), keys, N_GEN, steps=steps, generator=g, kart=karts).float()
+                gen = generate(model, stats.normalize(raw[:, :N_CTX]), keys, N_GEN, steps=steps, generator=g,
+                               kart=karts if model.kart_embed is not None else None).float()  # only kart-conditioned models take one
             px = decode(gen, stats)
             scores[label] = [psnr(px[:, N_CTX + k - 1], real[:, N_CTX + k - 1]) for k in AHEAD]
             del model

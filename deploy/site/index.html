@@ -251,7 +251,15 @@ if (params.get("code")) store.set("mkds-code", params.get("code"));
 // the page and /ws. Hosted elsewhere (any static host), set MODAL_PLAY_URL to your Modal
 // deployment's "play" endpoint, which `modal deploy deploy/modal_app.py` prints; ?play=<url> overrides it.
 const MODAL_PLAY_URL = "wss://YOUR-WORKSPACE--mkds-wm-play.modal.run/ws";
-const PLAY_URL = params.get("play") || (/^(localhost|127\.|10\.|100\.|192\.168\.)/.test(location.hostname)
+// Local and private-network addresses only (whole hostnames: "10.evil.com" is not 10.x).
+const LOCAL_HOST = /^(localhost|127(\.\d{1,3}){3}|10(\.\d{1,3}){3}|100(\.\d{1,3}){3}|192\.168(\.\d{1,3}){2}|\[::1\])$/;
+// ?play=<url> may only point at a local server or this deployment's own: the page sends it the
+// saved access code, so a link must not be able to send that anywhere else.
+const playParam = (() => {
+  try { const u = new URL(params.get("play")); return /^wss?:$/.test(u.protocol) && (LOCAL_HOST.test(u.hostname) || u.href === MODAL_PLAY_URL) ? u.href : null; }
+  catch (e) { return null; }
+})();
+const PLAY_URL = playParam || (LOCAL_HOST.test(location.hostname)
   ? (location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws"
   : MODAL_PLAY_URL);
 const touch = matchMedia("(pointer:coarse)").matches;

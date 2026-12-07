@@ -133,7 +133,7 @@ def main():
 
     if args.out.exists():
         raise SystemExit(f"{args.out} already exists; remove it to re-encode")
-    paths = sorted(str(p) for p in args.data.glob("ep_*.npz"))[: args.limit]
+    paths = sorted(str(p) for p in args.data.glob("ep_*.npz") if ".tmp" not in p.name)[: args.limit]  # not older runs' half-written files
     if not paths:
         raise SystemExit(f"no episodes in {args.data}")
     meta = json.loads(str(np.load(paths[0])["meta"]))

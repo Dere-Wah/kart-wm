@@ -60,7 +60,8 @@ class Game(_Game):
         """states: savestates to start from (start="line"), or {name: savestate} to name them
         (a multi-track player names them "<track>.<kart>"); command("kart:<name>") picks one."""
         self.start_latents = None
-        if start == "line":
+        self.line = start == "line"
+        if self.line:
             states = states if isinstance(states, dict) else {kart_name(s): s for s in states}
             frames = start_line_frames(list(states.values()))
         super().__init__(ckpt, data, steps, guidance, "anywhere", window)
@@ -85,10 +86,20 @@ class Game(_Game):
             self.set_kart(cmd[5:])
             self.restart()
 
+    def find_starts(self, data, start):
+        # Start-line sessions never use held-out starts, so don't require the val split to have any.
+        return np.zeros(0, np.int64) if self.line else super().find_starts(data, start)
+
     @torch.no_grad()
     def restart(self):
-        if getattr(self, "start_latents", None) is None:  # also while __init__ runs
-            return super().restart()
+        if self.start_latents is None:
+            if self.line:  # still in __init__: the start line's frames come right after
+                return None
+            image = super().restart()
+            if self.model.kart_embed is not None:  # tell the model who drives that held-out second
+                k = int(self.val.kart[self.start_frame]) if self.val.kart is not None else KARTS.index("mario_1")
+                self.kart_index = torch.tensor([k], device="cuda")
+            return image
         self.frames = list(self.start_latents.unbind(0))
         self.keys = [torch.zeros(self.n_keys, device="cuda") for _ in range(N_CONTEXT)]
         return self.decode(self.frames[-1][None])

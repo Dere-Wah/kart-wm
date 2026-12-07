@@ -183,7 +183,12 @@ def evaluate(model, val_batch, eval_ds, videos, args, step):
     n_ctx, n_gen = 4, args.rollout_frames
     # Four clips from different episodes (or, in the overfit test, different points of the one episode).
     rng = np.random.default_rng(0)
-    eps = rng.choice(eval_ds.n_episodes, 4, replace=eval_ds.n_episodes < 4)
+    # Only episodes long enough for the whole rollout (some data, e.g. short focus episodes, isn't).
+    long_eps = [e for e, (a, b) in enumerate(eval_ds.bounds) if b - a - 1 >= n_ctx + n_gen]
+    if not long_eps:
+        print(f"no eval episode has {n_ctx + n_gen + 1} frames: skipping rollouts (lower --rollout-frames)", flush=True)
+        return logs
+    eps = rng.choice(long_eps, 4, replace=len(long_eps) < 4)
     clips = [eval_ds.get_long_clip(e, n_ctx + n_gen, pos) for e, pos in zip(eps, (0.2, 0.4, 0.6, 0.8))]
     real = torch.stack([c[0] for c in clips]).cuda()
     keys = torch.stack([c[1] for c in clips]).cuda()
@@ -195,7 +200,7 @@ def evaluate(model, val_batch, eval_ds, videos, args, step):
     # How close generated frames are to the real ones, in dB (higher = closer), 1, 5, 15
     # and 30 frames after the context. "copy" is the score of just repeating the last
     # real frame: a model that has learned motion should beat it, at least early on.
-    for k in (1, 5, 15, 30):
+    for k in (k for k in (1, 5, 15, 30) if k <= n_gen):
         f = n_ctx + k - 1
         logs[f"rollout/psnr_f{k}"] = psnr(gen_px[:, f], real_px[:, f])
         logs[f"rollout/psnr_copy_f{k}"] = psnr(real_px[:, n_ctx - 1], real_px[:, f])
@@ -258,6 +263,15 @@ def main():
         parts, weights = [train_ds], [torch.full((len(train_ds),), (1 - sum(shares)) / len(train_ds))]
         for d, share in zip(args.mix_data, shares):
             mix_train = ClipDataset(d, "train", clip_len=args.clip_len, stats=stats)
+            # Batches mix clips from every dataset, so kart labels must be all or nothing, and mean the same karts.
+            if (mix_train.kart is None) != (primary.kart is None):
+                with_, without = (args.data, d) if mix_train.kart is None else (d, args.data)
+                raise SystemExit(f"{with_} has kart labels but {without} doesn't: add them with "
+                                 f"`python -m game_wms.mkds.karts` (see its docstring), or mix datasets alike")
+            karts_json = [Path(x) / "karts.json" for x in (args.data, d)]
+            if primary.kart is not None and all(k.exists() for k in karts_json) and \
+                    json.loads(karts_json[0].read_text()) != json.loads(karts_json[1].read_text()):
+                raise SystemExit(f"{args.data} and {d} number their karts differently (karts.json)")
             # A single mixed-in dataset logs under mix/, as before; several under mix/<name>/.
             mixes["mix" if len(args.mix_data) == 1 else f"mix/{Path(d).name}"] = ClipDataset(d, "val", clip_len=args.clip_len, stats=stats)
             parts.append(mix_train)
@@ -267,7 +281,7 @@ def main():
         sampler = WeightedRandomSampler(torch.cat(weights).double(), num_samples=(args.steps + 1) * args.batch, replacement=True)
         train_ds = ConcatDataset(parts)
     loader = DataLoader(train_ds, batch_size=args.batch, sampler=sampler, num_workers=args.workers,
-                        pin_memory=True, drop_last=True, persistent_workers=True)
+                        pin_memory=True, drop_last=True, persistent_workers=args.workers > 0)
     batches = iter(loader)
     print(f"train clips: {len(train_ds):,}  eval clips: {len(eval_ds):,}  ({eval_split})")
 
