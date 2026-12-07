@@ -1,0 +1,21 @@
+.venv/
+__pycache__/
+*.egg-info/
+data/
+/data
+
+# Game assets fetched (620 MB) when uv builds the vendored data package.
+third_party/pystk-data/data/
+third_party/pystk-data/build/
+runs/
+/runs
+wandb/
+
+# ROMs and savestates made from them are not redistributable.
+roms/
+
+# Built by deploy/export.py: model weights and ROM-derived pictures, latents and music.
+deploy/bundle/
+deploy/site/assets/
+deploy/.access_code
+build/

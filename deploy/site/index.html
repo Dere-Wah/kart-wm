@@ -1,0 +1,533 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mario Kart World Model</title>
+<meta name="description" content="Drive inside a neural network: world models of four Mario Kart DS courses, Yoshi Falls, Moo Moo Farm, Waluigi Pinball and Delfino Square, trained on one GPU, generating every frame from the keys you press.">
+<meta name="theme-color" content="#ffffff">
+<style>
+  :root { --bg:#fff; --fg:#111; --muted:#6b6b6b; --faint:#c4c4c4; --line:#e2e2e2; --panel:#f5f5f5;
+          --mono:"Times New Roman", Times, serif; --sans:"Times New Roman", Times, serif; }  /* the browser's default serif */
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  [hidden] { display:none !important; }
+  html { background:var(--bg); color-scheme:light; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:400 16px/1.6 var(--sans); -webkit-font-smoothing:antialiased; }
+  a { color:inherit; text-underline-offset:4px; text-decoration-thickness:1px; }
+  a:hover { text-decoration-thickness:2px; }
+  button { font:inherit; color:inherit; }
+  :focus-visible { outline:2px solid var(--fg); outline-offset:3px; }
+
+  /* ---- Hero: the story on the left, the game on the right (stacked on phones) ---- */
+  .hero { display:grid; grid-template-columns:minmax(300px, 420px) minmax(0, 1fr); gap:40px; align-items:center;
+          min-height:100svh; padding:48px 24px 40px; max-width:1680px; margin:0 auto; }
+  .intro h1 { margin:0; font:700 40px/1.05 var(--mono); letter-spacing:.02em; }
+  /* game toggle: which world model the player runs */
+  .tagline { margin:10px 0 0; font:400 15px/1.5 var(--mono); color:var(--muted); }
+  .facts { margin:22px 0 0; font:600 14px/1.6 var(--mono); color:var(--fg); }
+  .intro p { margin:16px 0 0; }
+  .intro .lead { margin-top:26px; }
+  .links { display:flex; flex-wrap:wrap; gap:8px 26px; margin-top:24px; font:600 15px/1.4 var(--mono); }
+  .note { color:var(--muted); font-size:15px; }
+
+  .stage { min-width:0; }
+  /* The game screen stays dark on the white page (the dark palette, scoped to it); the controls below it are light. */
+  .player { --fg:#ececec; --muted:#8c8c8c; --faint:#3a3a3a; --line:#262626; color-scheme:dark; }
+  .player { color:var(--fg);
+          position:relative; width:100%; aspect-ratio:var(--aspect, 4/3); max-height:calc(100svh - 150px); margin:0 auto; background:#050505;
+            overflow:hidden; border:1px solid var(--line); user-select:none; -webkit-user-select:none; touch-action:manipulation; }
+  .player:fullscreen { border:0; max-height:none; background:#000; }
+  .player:fullscreen canvas { object-fit:contain; }
+  /* the dream playing behind Play: the model's own output, dimmed and coarsened */
+  .preview { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; image-rendering:pixelated;
+             filter:saturate(.55) brightness(.42) contrast(1.05); transform:scale(1.02); }
+  .scan { position:absolute; inset:0; pointer-events:none;
+          background:repeating-linear-gradient(0deg, rgba(0,0,0,.28) 0 2px, transparent 2px 4px); }
+  canvas { position:absolute; inset:0; width:100%; height:100%; display:block; background:#000; image-rendering:auto; }
+  .overlay { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+             gap:14px; padding:24px; text-align:center; }
+  .overlay.dim { background:rgba(0,0,0,.72); backdrop-filter:blur(2px); }
+  .big { min-width:min(260px, 60%); padding:20px 36px; border:1px solid #fff; background:rgba(0,0,0,.55); cursor:pointer;
+         font:600 24px/1 var(--sans); letter-spacing:.01em; transition:background .15s, color .15s; }
+  .big:hover { background:#fff; color:#000; }
+  .sub { font-size:14px; color:#bdbdbd; }
+  .textbtn { background:none; border:0; padding:4px; cursor:pointer; color:#bdbdbd; font-size:14px; text-decoration:underline; text-underline-offset:4px; }
+  .textbtn:hover { color:#fff; }
+  .msg { max-width:420px; font-size:15px; color:#d6d6d6; }
+  .msg b { color:#fff; font-weight:600; }
+  .spinner { width:22px; height:22px; border:2px solid #555; border-top-color:#fff; border-radius:50%; animation:spin .9s linear infinite; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+
+  /* picker: courses, then drivers */
+  .picker { justify-content:flex-start; overflow-y:auto; padding:22px; gap:16px; }
+  /* home: pick a course to start racing on it */
+  .homehead { margin:0; font:600 15px/1 var(--mono); letter-spacing:.12em; text-transform:uppercase; color:#e6e6e6; text-shadow:0 1px 3px #000; }
+  .homecourses { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:16px; width:100%; max-width:600px; }
+  .hc { position:relative; padding:0; border:1px solid #777; background:#000 center/cover; aspect-ratio:4/3; cursor:pointer; overflow:hidden;
+        transition:border-color .15s, transform .15s; }
+  .hc:hover, .hc:focus-visible { border-color:#fff; transform:translateY(-2px); }
+  .hc span { position:absolute; left:0; right:0; bottom:0; display:flex; justify-content:space-between; align-items:flex-end; gap:8px;
+             padding:36px 14px 12px; text-align:left; background:linear-gradient(transparent, rgba(0,0,0,.9)); font:700 18px/1.15 var(--mono); }
+  .hc span small { flex:none; padding:6px 10px; border:1px solid #fff; font:600 14px/1 var(--sans); }
+  .hc:hover span small { background:#fff; color:#000; }
+  .picker h2 { margin:0; font:600 14px/1 var(--mono); letter-spacing:.12em; text-transform:uppercase; color:#cfcfcf; }
+  .courses { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:14px; width:100%; max-width:720px; }
+  .course { position:relative; padding:0; border:1px solid var(--faint); background:#000 center/cover; aspect-ratio:4/3; cursor:pointer; overflow:hidden; }
+  .course span { position:absolute; left:0; right:0; bottom:0; padding:28px 12px 10px; text-align:left;
+                 background:linear-gradient(transparent, rgba(0,0,0,.85)); font:600 15px/1.2 var(--mono); }
+  .course:hover, .course.sel { border-color:#fff; }
+  .drivers { display:grid; grid-template-columns:repeat(8, minmax(0, 1fr)); gap:8px; width:100%; max-width:760px; }
+  .driver { padding:0 0 6px; border:1px solid var(--faint); background:#000; cursor:pointer; display:flex; flex-direction:column; align-items:center; gap:4px; }
+  .driver img { width:100%; aspect-ratio:1; display:block; image-rendering:pixelated; }
+  .driver span { font:500 11px/1.2 var(--sans); color:#bdbdbd; }
+  .driver:hover, .driver.sel { border-color:#fff; }
+  .driver.sel span { color:#fff; }
+  .pickrow { display:flex; gap:12px; align-items:center; justify-content:center; flex-wrap:wrap; }
+  .chip { padding:9px 16px; border:1px solid #555; background:#000; cursor:pointer; font:600 14px/1 var(--sans); }
+  .chip:hover { border-color:#fff; }
+  .chip.primary { background:#fff; color:#000; border-color:#fff; }
+  .codebox input { width:220px; padding:12px 14px; background:#000; border:1px solid #666; color:#fff; font:500 16px var(--mono); text-align:center; }
+
+  .hud { position:absolute; left:10px; top:8px; font:600 12px/1 var(--mono); color:rgba(255,255,255,.75); text-shadow:0 1px 2px #000; pointer-events:none; }
+
+  .bar { display:flex; flex-wrap:wrap; align-items:center; gap:8px 10px; margin-top:12px; }
+  .bar .where { margin-right:auto; font:600 13px/1.3 var(--mono); color:var(--fg); }
+  /* Controls: white with dark text; black with white text while pressed (and while a toggle is on). */
+  .bar button { padding:7px 12px; border:1px solid var(--fg); background:#fff; cursor:pointer; font:500 13px/1 var(--sans); color:var(--fg); }
+  .bar button:hover { background:#f0f0f0; }
+  .bar button:active, .bar button.on { background:var(--fg); color:#fff; }
+  /* keycap HUD over the game (keyboards only; phones get the touch pads below) */
+  .kbd { position:absolute; left:14px; right:14px; bottom:14px; display:none; grid-template-columns:1fr auto 1fr; align-items:end; pointer-events:none; }
+  .kbd .arrows { justify-self:end; }
+  body.playing .kbd:not(.off) { display:grid; }
+  @media (pointer:coarse) { body.playing .kbd:not(.off) { display:none; } }  /* as specific as the rule above, or it loses: touch screens have no keyboard */
+  .kbd .grp { display:flex; gap:8px; align-items:flex-end; }
+  .kbd .arrows { display:grid; grid-template-columns:repeat(3, 40px); gap:6px; justify-items:center; }
+  .kc { display:flex; flex-direction:column; align-items:center; gap:5px; }
+  .kc kbd { min-width:40px; height:40px; padding:0 12px; box-sizing:border-box; display:flex; align-items:center; justify-content:center;
+            border:1px solid rgba(255,255,255,.3); border-radius:7px; background:rgba(0,0,0,.55); backdrop-filter:blur(4px);
+            font:600 14px/1 var(--sans); color:#fff; transition:background .06s, color .06s, transform .06s; }
+  .kc.on kbd { background:#fff; color:#000; transform:translateY(1px); }
+  .kc span { font:500 11px/1 var(--mono); color:rgba(255,255,255,.85); text-shadow:0 1px 3px #000; }
+
+  /* touch controls: steer on the left (slide between halves), A/B/R/L on the right */
+  .touch { display:none; grid-template-columns:1fr auto; gap:16px; margin-top:14px; user-select:none; -webkit-user-select:none; touch-action:none; }
+  .steer { display:grid; grid-template-columns:1fr 1fr; height:132px; border:1px solid var(--fg); background:#fff; touch-action:none; }
+  .steer div { display:grid; place-items:center; font:600 26px var(--mono); color:var(--fg); }
+  .steer div + div { border-left:1px solid var(--fg); }
+  .steer div.on, .pad button.on { background:var(--fg); color:#fff; }
+  .pad { display:grid; grid-template-columns:repeat(2, 64px); grid-template-rows:repeat(2, 64px); gap:4px; }
+  .pad button { border:1px solid var(--fg); background:#fff; font:600 13px/1.1 var(--mono); color:var(--fg); touch-action:none; }
+  .pad button small { display:block; font:500 10px var(--sans); color:var(--muted); margin-top:2px; }
+  .pad button.on small { color:#ccc; }
+  @media (pointer:coarse) { body.playing .touch:not(.off) { display:grid; } }
+
+  /* ---- How it works ---- */
+  .article { max-width:1680px; margin:0 auto; padding:40px 24px 80px; border-top:1px solid var(--line); }
+  .article > div { max-width:760px; }
+  .article h2 { margin:56px 0 14px; font:700 20px/1.3 var(--mono); }
+  .article h2:first-child { margin-top:20px; }
+  .article p, .article li { color:#d2d2d2; }
+  .article ul { padding-left:20px; margin:10px 0; }
+  .article li { margin:6px 0; }
+  .article code { font:500 14px var(--mono); color:#fff; }
+  .stats { display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:1px; background:var(--line); border:1px solid var(--line); margin:20px 0; }
+  .stats div { background:#000; padding:16px; }
+  .stats b { display:block; font:700 24px/1.1 var(--mono); color:#fff; }
+  .stats span { font-size:13px; color:var(--muted); }
+  table { width:100%; border-collapse:collapse; margin:18px 0 8px; font:400 14px/1.4 var(--mono); }
+  th, td { padding:9px 10px; border-bottom:1px solid var(--line); text-align:right; white-space:nowrap; }
+  th:first-child, td:first-child { text-align:left; }
+  th { color:var(--muted); font-weight:600; }
+  td.best { color:#fff; font-weight:600; }
+  .tablewrap { overflow-x:auto; }
+  .caption { font-size:13px; color:var(--muted); }
+
+  /* link back to the personal site (absolute, so it also works when run locally) */
+
+  @media (max-width:900px) {
+    .homehead { display:none; }  /* no room for it above the course tiles on phones */
+    .hud { display:none; }  /* the fps/step/buffer readout: clutter on a small screen */
+    .sub:empty { display:none; }  /* the empty status line under the course grid took a gap below it */
+    .homecourses { gap:10px; } .hc span { padding:28px 10px 8px; font-size:14px; } .hc span small { padding:4px 7px; font-size:12px; }
+    .hero { grid-template-columns:1fr; min-height:0; gap:24px; padding:28px 16px 24px; }
+    .intro h1 { font-size:32px; }
+    .hero { gap:16px; padding-top:18px; }
+    .tagline { margin-top:6px; font-size:14px; }
+    .facts { margin-top:10px; }
+    .intro .lead { margin-top:10px; font-size:15px; line-height:1.45; }
+    .intro .note { margin-top:6px; font-size:13px; }
+    .player { max-height:none; }
+    .article { padding:28px 16px 64px; }
+    .stats { grid-template-columns:repeat(2, minmax(0, 1fr)); }
+    .drivers { grid-template-columns:repeat(4, minmax(0, 1fr)); }
+    .picker { position:fixed; inset:0; z-index:20; padding:20px 16px max(20px, env(safe-area-inset-bottom)); gap:14px; background:rgba(0,0,0,.96); }
+  }
+</style>
+</head>
+<body>
+<section class="hero">
+  <div class="intro">
+    <h1 id="title">Mario Kart World Model</h1>
+    <p class="tagline" id="tagline">A playable world model of Mario&nbsp;Kart&nbsp;DS, trained on a single Nvidia RTX&nbsp;6000&nbsp;Ada</p>
+    <p class="facts" id="facts">4 courses · 15&nbsp;fps</p>
+    <p class="lead" id="lead">A 130M parameter diffusion transformer trained using diffusion forcing to generate each frame in real-time. Trained on 25 hours of bot driving per course.</p>
+    <p class="note">A fan project, not affiliated with Nintendo.</p>
+  </div>
+
+  <div class="stage">
+    <div class="player" id="player">
+      <video class="preview" id="preview" muted playsinline autoplay preload="auto" poster="assets/previews/yoshi_falls.jpg"></video>
+      <div class="scan" id="scan"></div>
+      <canvas id="screen" width="640" height="480" hidden></canvas>
+      <div class="hud" id="hud" hidden></div>
+      <div class="kbd" id="kbd" data-game="mkds">
+        <div class="grp"><div class="kc"><kbd>Esc</kbd><span>menu</span></div><div class="kc"><kbd>⌫</kbd><span>restart</span></div></div>
+        <div class="grp"><div class="kc" data-key="4"><kbd>Space</kbd><span>drift</span></div><div class="kc" data-key="5"><kbd>X</kbd><span>item</span></div></div>
+        <div class="arrows">
+          <span></span><div class="kc" data-key="0"><span>gas</span><kbd>▲</kbd></div><span></span>
+          <div class="kc" data-key="2"><kbd>◀</kbd><span>steer</span></div><div class="kc" data-key="1"><kbd>▼</kbd><span>brake</span></div><div class="kc" data-key="3"><kbd>▶</kbd><span>steer</span></div>
+        </div>
+      </div>
+
+      <div class="overlay" id="home">
+        <h2 class="homehead" id="homehead" hidden>Pick a course</h2>
+        <div class="homecourses" id="homecourses" hidden></div>
+        <button class="big" id="play">Play</button>
+        <div class="sub" id="homesub"></div>
+        <button class="textbtn" id="pick" hidden>Or pick a driver</button>
+      </div>
+
+      <div class="overlay dim picker" id="picker" hidden>
+        <h2 id="courseHead">Course</h2>
+        <div class="courses" id="courses"></div>
+        <h2 hidden>Driver</h2>
+        <div class="drivers" id="drivers" hidden></div>
+        <div class="pickrow"><button class="chip" id="pickBack">Back</button><button class="chip primary" id="pickGo">Start race</button></div>
+      </div>
+
+      <div class="overlay dim codebox" id="codebox" hidden>
+        <div class="msg"><b>Access code</b><br>The player runs on a rented GPU, so it's invite-only for now.</div>
+        <form id="codeform" class="pickrow"><input id="code" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="code" aria-label="Access code"><button class="chip primary">Go</button></form>
+        <div class="sub" id="codeerr" hidden>That code didn't work.</div>
+      </div>
+
+      <div class="overlay dim" id="status" hidden>
+        <div class="spinner" id="spin"></div>
+        <div class="msg" id="statusText"></div>
+        <div class="pickrow" id="statusBtns" hidden><button class="chip primary" id="again">Play again</button><button class="chip" id="toHome">Back</button></div>
+      </div>
+    </div>
+
+    <div class="bar" id="bar" hidden>
+      <span class="where" id="where"></span>
+      <button id="restart">Restart</button>
+      <button id="change">Change</button>
+      <button id="autogas">Auto gas</button>
+      <button id="full">Fullscreen</button>
+    </div>
+    <div class="touch" id="touch" data-game="mkds">
+      <div class="steer" id="steer"><div data-dir="left">◀</div><div data-dir="right">▶</div></div>
+      <div class="pad">
+        <button data-key="4">R<small>drift</small></button><button data-key="0">A<small>gas</small></button>
+        <button data-key="5">L<small>item</small></button><button data-key="1">B<small>brake</small></button>
+      </div>
+    </div>
+  </div>
+</section>
+
+
+
+<script>
+"use strict";
+// ---- Setup ----
+const $ = id => document.getElementById(id);
+const player = $("player"), canvas = $("screen"), ctx = canvas.getContext("2d");
+const store = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } },
+                set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} } };
+const params = new URLSearchParams(location.search);
+if (params.get("code")) store.set("mkds-code", params.get("code"));
+// The game's websocket. Run locally (python -m deploy.modal_app), the same server serves both
+// the page and /ws. Hosted elsewhere (any static host), set MODAL_PLAY_URL to your Modal
+// deployment's "play" endpoint, which `modal deploy deploy/modal_app.py` prints; ?play=<url> overrides it.
+const MODAL_PLAY_URL = "wss://YOUR-WORKSPACE--mkds-wm-play.modal.run/ws";
+const PLAY_URL = params.get("play") || (/^(localhost|127\.|10\.|100\.|192\.168\.)/.test(location.hostname)
+  ? (location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws"
+  : MODAL_PLAY_URL);
+const touch = matchMedia("(pointer:coarse)").matches;
+let META = null;
+const sel = { track: store.get("mkds-track") || "yoshi_falls", kart: store.get("mkds-kart") || "mario_1" };
+const gameOf = t => t.game || "mkds";
+const tracksOf = g => META.tracks.filter(t => gameOf(t) === g);
+const trackOf = id => tracksOf("mkds").find(t => t.id === id) || tracksOf("mkds")[0];
+
+// ---- Games: everything that differs between world models (one here: Mario Kart DS) ----
+const GAMES = {
+  mkds: { title: "Mario Kart World Model", doc: "Mario Kart World Model",
+          tagline: "A playable world model of Mario&nbsp;Kart&nbsp;DS, trained on a single Nvidia RTX&nbsp;6000&nbsp;Ada",
+          lead: "A 130M parameter diffusion transformer trained using diffusion forcing to generate each frame in real-time. Trained on 25 hours of bot driving per course.",
+          aspect: "4/3", h: 480, nKeys: 6,  // up(A) down(B) left right drift(R) item(L)
+          keymap: { ArrowUp: 0, ArrowDown: 1, ArrowLeft: 2, ArrowRight: 3, " ": 4, x: 5, X: 5 } },
+};
+let game = params.get("game") || store.get("wm-game") || "mkds";
+const G = () => GAMES[game];
+const current = () => game === "mkds" ? trackOf(sel.track) : tracksOf(game)[0];
+function setGame(g) {
+  if (!GAMES[g] || !tracksOf(g).length) g = "mkds";
+  if (session.ws) stop();
+  game = g; store.set("wm-game", g);
+  const G_ = G(), ts = tracksOf(g);
+  $("title").textContent = G_.title; document.title = G_.doc;
+  $("tagline").innerHTML = G_.tagline; $("lead").innerHTML = G_.lead;
+  if (g === "mkds") {
+    const nk = new Set(ts.flatMap(t => t.karts)).size, n = nk > 1 ? nk + " karts" : "";
+    $("facts").innerHTML = ts.length + " course" + (ts.length > 1 ? "s" : "") + (n ? " · " + n : "") + " · 15&nbsp;fps";
+    $("homesub").textContent = n;
+  } else {
+    $("facts").innerHTML = ts.map(t => t.name).join(" · ") + " · 15&nbsp;fps";
+    $("homesub").textContent = ts.map(t => t.name).join(" · ");
+  }
+  $("pick").hidden = true;  // one driver (Mario) per course: no driver picker
+  $("autogas").hidden = g !== "mkds";
+  document.querySelectorAll(".touch, .kbd").forEach(el => el.classList.toggle("off", el.dataset.game !== g));
+  player.style.setProperty("--aspect", G_.aspect); canvas.height = G_.h;
+  held.fill(0); previewIndex = 0; preview.poster = "assets/previews/" + ts[0].id + ".jpg";
+  $("bar").hidden = true; show("home"); nextPreview();
+}
+const kartName = k => META.characters[k.split("_")[0]] + (k.endsWith("_2") ? " · Standard kart" : "");
+
+// ---- Preview: the model's own dreams of each course, one after the other ----
+const preview = $("preview");
+let previewIndex = 0;
+function nextPreview() {
+  if (!META) return;
+  const ts = tracksOf(game), t = ts[previewIndex++ % ts.length];
+  preview.src = "assets/previews/" + t.id + ".mp4";
+  preview.play().catch(() => {});
+}
+preview.addEventListener("ended", nextPreview);
+
+// ---- Screens inside the player ----
+// Home: with several courses, the courses themselves are the Play buttons.
+function drawHome() {
+  const ts = game === "mkds" ? tracksOf("mkds") : [], pick = ts.length > 1;
+  $("homehead").hidden = $("homecourses").hidden = !pick; $("play").hidden = pick;
+  if (game === "mkds" && !trackOf(sel.track).karts.includes(sel.kart)) sel.kart = "mario_1";
+  $("homecourses").innerHTML = ts.map(t =>
+    `<button class="hc" data-t="${t.id}" style="background-image:url(assets/previews/${t.id}.jpg)" aria-label="Race on ${t.name}"><span>${t.name}<small>Race ▶</small></span></button>`).join("");
+  $("homecourses").querySelectorAll(".hc").forEach(b => b.onclick = () => { sel.track = b.dataset.t; start(); });
+  if (game === "mkds") $("pick").textContent = "Driver: " + kartName(sel.kart) + " · change";
+}
+function show(which) {
+  if (which === "home" && META) drawHome();
+  ["home", "picker", "codebox", "status"].forEach(id => $(id).hidden = id !== which);
+  const racing = which === null;
+  canvas.hidden = !(racing || which === "status" || which === "codebox") || !session.started;
+  preview.hidden = $("scan").hidden = !canvas.hidden;
+  if (!preview.hidden && preview.paused) preview.play().catch(() => {});
+}
+function status(text, { busy = false, buttons = false } = {}) {
+  $("statusText").innerHTML = text; $("spin").hidden = !busy; $("statusBtns").hidden = !buttons; show("status");
+}
+
+// ---- Picker ----
+function drawPicker() {
+  $("courseHead").hidden = $("courses").hidden = tracksOf("mkds").length < 2;
+  $("courses").innerHTML = tracksOf("mkds").map(t =>
+    `<button class="course${t.id === sel.track ? " sel" : ""}" data-t="${t.id}" style="background-image:url(assets/previews/${t.id}.jpg)"><span>${t.name}</span></button>`).join("");
+  const t = trackOf(sel.track);
+  // in the DS's order (the model's kart list): Mario, Luigi, Peach, Yoshi, Toad, DK, Wario, Bowser; own kart, then Standard
+  $("drivers").innerHTML = META.karts.filter(k => t.karts.includes(k)).map(k =>
+    `<button class="driver${k === sel.kart ? " sel" : ""}" data-k="${k}" title="${kartName(k)}"><img alt="" src="assets/portraits/${t.id}.${k}-face.png"><span>${META.characters[k.split("_")[0]].replace("Donkey Kong", "DK")}${k.endsWith("_2") ? " ·S" : ""}</span></button>`).join("");
+  $("courses").querySelectorAll(".course").forEach(b => b.onclick = () => { sel.track = b.dataset.t; drawPicker(); });
+  $("drivers").querySelectorAll(".driver").forEach(b => b.onclick = () => { sel.kart = b.dataset.k; drawPicker(); });
+}
+$("pick").onclick = () => { drawPicker(); show("picker"); };
+$("pickBack").onclick = () => session.started ? resume() : show("home");
+$("pickGo").onclick = () => { if (!trackOf(sel.track).karts.includes(sel.kart)) sel.kart = "mario_1"; start(); };
+$("play").onclick = () => start();
+
+// ---- Keys: held by the player; auto gas holds A unless braking ----
+const held = [0, 0, 0, 0, 0, 0, 0, 0, 0];  // as many as the game with the most (GAMES[*].nKeys)
+let autoGas = store.get("mkds-autogas") ? store.get("mkds-autogas") === "on" : touch;
+let lastSent = "", lastInput = Date.now();
+function keys() { const k = held.slice(0, G().nKeys); if (game === "mkds" && autoGas && !held[1]) k[0] = 1; return k; }
+function sendKeys() {
+  const k = keys(), s = k.join("");
+  document.querySelectorAll(".pad [data-key], .kbd [data-key]").forEach(b => b.classList.toggle("on", !!k[+b.dataset.key]));
+  if (s !== lastSent && session.ws && session.ws.readyState === 1) { lastSent = s; session.ws.send(JSON.stringify({ keys: k })); }
+}
+function setKey(i, on) { held[i] = on ? 1 : 0; lastInput = Date.now(); sendKeys(); }
+function showAutoGas() { $("autogas").textContent = autoGas ? "Auto gas: on" : "Auto gas: off"; $("autogas").classList.toggle("on", autoGas); }
+$("autogas").onclick = e => { autoGas = !autoGas; store.set("mkds-autogas", autoGas ? "on" : "off"); showAutoGas(); sendKeys(); e.currentTarget.blur(); };
+showAutoGas();
+
+addEventListener("keydown", e => {
+  if (e.target.tagName === "INPUT") return;
+  const KEYMAP = G().keymap;
+  if (session.paused && (e.key in KEYMAP || e.key === "Enter")) { e.preventDefault(); resume(); return; }
+  if (!session.racing) return;
+  if (e.key in KEYMAP) { e.preventDefault(); if (!e.repeat) setKey(KEYMAP[e.key], 1); }
+  else if (e.key === "Backspace") { e.preventDefault(); command("restart"); }
+  else if (e.key === "Escape") { e.preventDefault(); openPicker(); }
+});
+addEventListener("keyup", e => { if (e.key in G().keymap && session.racing) { e.preventDefault(); setKey(G().keymap[e.key], 0); } });
+addEventListener("blur", () => { held.fill(0); sendKeys(); });
+
+// Touch: steering is one strip (slide between halves without lifting); each pad button holds a key.
+const steer = $("steer");
+function steerAt(e) {
+  const r = steer.getBoundingClientRect(), left = e.clientX < r.left + r.width / 2;
+  held[2] = left ? 1 : 0; held[3] = left ? 0 : 1; lastInput = Date.now();
+  steer.children[0].classList.toggle("on", left); steer.children[1].classList.toggle("on", !left); sendKeys();
+}
+steer.addEventListener("pointerdown", e => { e.preventDefault(); steer.setPointerCapture(e.pointerId); steerAt(e); });
+steer.addEventListener("pointermove", e => { if (steer.hasPointerCapture(e.pointerId)) steerAt(e); });
+["pointerup", "pointercancel", "lostpointercapture"].forEach(t => steer.addEventListener(t, () => {
+  held[2] = held[3] = 0; [...steer.children].forEach(c => c.classList.remove("on")); sendKeys(); }));
+document.querySelectorAll(".pad [data-key]").forEach(b => {
+  b.addEventListener("pointerdown", e => { e.preventDefault(); b.setPointerCapture(e.pointerId); setKey(+b.dataset.key, 1); navigator.vibrate && navigator.vibrate(8); });
+  ["pointerup", "pointercancel", "lostpointercapture"].forEach(t => b.addEventListener(t, () => setKey(+b.dataset.key, 0)));
+});
+addEventListener("contextmenu", e => { if (e.target.closest(".touch")) e.preventDefault(); });
+
+
+
+// ---- The race: a websocket to the GPU; frames in, keys out ----
+const session = { ws: null, racing: false, started: false, paused: false, frames: 0, t0: 0 };
+function start() {
+  if (game === "mkds" && !trackOf(sel.track).karts.includes(sel.kart)) sel.kart = "mario_1";
+  if (game === "mkds") { store.set("mkds-track", sel.track); store.set("mkds-kart", sel.kart); }
+  connect();
+}
+function connect(retry = 0) {
+  stop();
+  session.paused = false; session.frames = 0;
+  const cold = !session.warm;
+  status(cold ? "Starting the GPU…<br><span class='sub'>The model wakes up when someone presses Play. The first race can take up to a minute to begin.</span>"
+              : "Connecting…", { busy: true });
+  const ws = new WebSocket(PLAY_URL);
+  session.ws = ws; ws.binaryType = "blob";
+  ws.onopen = () => {
+    const kart = game === "mkds" ? sel.track + "." + sel.kart : current().id;
+    // pid: the PostHog visitor, so the server's race_ended event joins this visitor's page events.
+    const pid = window.posthog?.__loaded ? posthog.get_distinct_id() : undefined;
+    ws.send(JSON.stringify({ code: store.get("mkds-code") || "", kart, pid }));
+    window.posthog?.capture?.("play_started", { course: kart.split(".")[0], kart, cold });
+    lastSent = ""; lastInput = Date.now(); sendKeys();
+  };
+  ws.onmessage = async e => {
+    if (session.ws !== ws) return;
+    if (typeof e.data === "string") {
+      const m = JSON.parse(e.data);
+      if (m.error === "code") { session.warm = true; askCode(!!store.get("mkds-code")); return; }
+      if (m.error === "idle") { pause(); return; }
+      if (m.error) { end(m.error); return; }
+      $("hud").textContent = m.fps.toFixed(0) + " fps · step " + m.step.toLocaleString() + " · buffer " + ($("hud").dataset.buffer || 0) + " ms";
+      return;
+    }
+    // Decode one frame after another: decodes started together can finish in any order, and a
+    // clump of frames from the network would then be shown shuffled (worst while steering).
+    const img = await (ws.decoding = (ws.decoding || Promise.resolve()).then(() => createImageBitmap(e.data)));
+    if (session.ws !== ws) { img.close(); return; }
+    if (session.racing) { playout.add(img); return; }
+    draw(img);  // the first frame shows at once
+    if (!session.racing) {
+      session.racing = session.started = session.warm = true;
+      document.body.classList.add("playing");
+      $("bar").hidden = $("hud").hidden = false;
+      $("where").textContent = game === "mkds" ? trackOf(sel.track).name + " · " + kartName(sel.kart) : current().name + " · Mario";
+      show(null);
+      if (touch) player.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  };
+  ws.onclose = () => {
+    if (session.ws !== ws) return;
+    if (session.racing) end("The connection dropped.");
+    // Closed before the first frame: often the GPU container changing over (a redeploy, a cold
+    // start). Try again quietly a couple of times before giving up.
+    else if (!session.paused && $("codebox").hidden) {
+      if (retry < 2) setTimeout(() => { if (session.ws === ws) connect(retry + 1); }, 2000);
+      else end("Couldn't reach the GPU. Try again in a moment.");
+    }
+  };
+}
+function draw(img) { ctx.imageSmoothingQuality = "high"; ctx.drawImage(img, 0, 0, canvas.width, canvas.height); img.close(); }
+
+// ---- Playout buffer ----
+// Frames leave the GPU evenly, but the network between it and the browser can deliver them in
+// clumps (several at once, then nothing for a few hundred ms). Shown as they arrive, that looks
+// jumpy. So each frame gets a showtime on the GPU's own clock: when it would have arrived had
+// the network not held it up (the earliest arrivals of the last few seconds, projected at the
+// GPU's frame rate), plus a delay that covers 95% of how late frames have been running. Every
+// ms of that delay is lag, so it covers the usual clumps, not the rare worst one; frames are
+// never dropped, so nothing skips.
+const playout = {
+  q: [], seen: [], k: 0, last: -Infinity,  // queue of {img, at}; recent arrivals [time, frame number]
+  add(img) {
+    const now = performance.now(), k = this.k++;
+    this.seen.push([now, k]);
+    while (now - this.seen[0][0] > 10000) this.seen.shift();
+    // The GPU's frame interval: a line fitted through 10 s of arrivals (steady through clumps).
+    let I = 1000 / 15;
+    const s = this.seen;
+    if (s.length > 30) {
+      const mk = s.reduce((a, h) => a + h[1], 0) / s.length, mt = s.reduce((a, h) => a + h[0], 0) / s.length;
+      let num = 0, den = 0;
+      for (const [t, j] of s) { num += (j - mk) * (t - mt); den += (j - mk) ** 2; }
+      I = Math.min(120, Math.max(55, num / den));
+    }
+    const offs = s.filter(h => now - h[0] <= 5000).map(([t, j]) => t - j * I);
+    const base = Math.min(...offs);
+    const late = offs.map(o => o - base).sort((x, y) => x - y);
+    const delay = late[Math.min(late.length - 1, Math.floor(late.length * 0.95))] + 10;
+    // At most one frame per screen refresh, and in order.
+    const at = Math.max(now, base + k * I + delay, this.last + 30);
+    this.last = at;
+    this.q.push({ img, at });
+    $("hud").dataset.buffer = Math.round(at - now);
+  },
+  tick(now) {
+    if (!session.racing) return;
+    while (this.q.length > 20) this.q.shift().img.close();  // a stalled tab: don't fall ever further behind
+    if (this.q.length && this.q[0].at <= now) draw(this.q.shift().img);
+  },
+  clear() { this.q.forEach(f => f.img.close()); this.q = []; this.seen = []; this.k = 0; this.last = -Infinity; },
+};
+(function loop(now) { playout.tick(now); requestAnimationFrame(loop); })(performance.now());
+
+function stop() {
+  playout.clear();
+  const ws = session.ws; session.ws = null; session.racing = false;
+  if (ws) ws.close();
+  held.fill(0); document.body.classList.remove("playing");
+}
+function end(text) { stop(); status(text, { buttons: true }); }
+function pause() { stop(); session.paused = true; status("Paused after a minute without input.<br><span class='sub'>Press any key or tap Play again to keep " + (game === "mkds" ? "driving" : "playing") + ". (It frees the GPU in the meantime.)</span>", { buttons: true }); }
+function resume() { if (!session.racing) connect(); else show(null); }
+function command(cmd) { if (session.ws && session.ws.readyState === 1) session.ws.send(JSON.stringify({ cmd })); }
+function openPicker() { stop(); $("bar").hidden = true; if (game !== "mkds") { show("home"); return; } drawPicker(); show("picker"); }
+$("again").onclick = () => connect();  // (not connect as the handler: it would get the event as `retry`)
+$("toHome").onclick = () => { $("bar").hidden = true; show("home"); };
+$("restart").onclick = e => { command("restart"); e.currentTarget.blur(); };
+$("change").onclick = e => { openPicker(); e.currentTarget.blur(); };
+$("full").onclick = e => { (document.fullscreenElement ? document.exitFullscreen() : player.requestFullscreen?.())?.catch?.(() => {}); e.currentTarget.blur(); };
+if (!player.requestFullscreen) $("full").hidden = true;
+
+function askCode(wrong) {
+  stop(); show("codebox"); $("codeerr").hidden = !wrong; $("code").value = ""; setTimeout(() => $("code").focus(), 50);
+}
+$("codeform").onsubmit = e => { e.preventDefault(); store.set("mkds-code", $("code").value.trim()); connect(); };
+
+// Pause when nobody's touching it, so an open tab doesn't hold the GPU.
+setInterval(() => { if (session.racing && Date.now() - lastInput > 60000) pause(); }, 2000);
+document.addEventListener("visibilitychange", () => { if (document.hidden && session.racing) pause(); });
+
+fetch("assets/meta.json").then(r => r.json()).then(m => {
+  META = m;
+  if (!tracksOf("mkds").some(t => t.id === sel.track)) sel.track = tracksOf("mkds")[0].id;
+  setGame(game);
+});
+</script>
+</body>
+</html>

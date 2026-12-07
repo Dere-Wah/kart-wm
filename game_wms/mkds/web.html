@@ -1,0 +1,541 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover">
+<title>mkds-wm</title>
+<meta name="theme-color" content="#0c2470">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Luckiest+Guy&family=Nunito:wght@600;800;900&display=swap">
+<style>
+  /* A dual-screen handheld in glossy white, drawn in CSS and sized in units of --u
+     (1/100 of its width) so it scales to the window. Top half: the top screen under
+     the lid's glass between speaker grilles. Bottom half: the touch screen between the
+     D-pad and the face buttons, with the hinge barrel across the join and the shoulder
+     buttons at its ends. Held keys press the drawn buttons in. */
+  :root { --u:min(0.96vw, 9px, calc((100svh - 24px) / 120)); --gold:#ffcf1f; --ink:#0b1a4a;
+          --bezel:#c9cdd3; --rim:#c4c9d0; --btn:#fbfcfd; --btn2:#e6e9ed; --btnedge:#b9bec6; --letter:#a7adb6; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  [hidden] { display:none !important; }
+  html, body { margin:0; height:100%; }
+  body { background:#0c2470; color:#fff; display:grid; place-items:center;
+         font:600 14px/1.3 Nunito, system-ui, sans-serif; touch-action:none; user-select:none; -webkit-user-select:none; overflow:hidden; }
+  /* The page: the menus' blue checks, big, tilted and drifting slowly (one tile per loop, so
+     it's seamless), under a vignette that pools light behind the handheld. Moved with a
+     transform, not background-position, so it stays on the compositor while frames stream. */
+  body::before { content:""; position:fixed; inset:-50%; will-change:transform;
+                 background:repeating-conic-gradient(#2556c8 0 25%, #1f4cb6 0 50%) 0 0 / 112px 112px;
+                 transform:rotate(-14deg); animation:drift 14s linear infinite; }
+  @keyframes drift { to { transform:rotate(-14deg) translate(112px, 112px); } }
+  body::after { content:""; position:fixed; inset:0; pointer-events:none;
+                background:radial-gradient(55% 50% at 50% 46%, rgba(140,190,255,.28), rgba(140,190,255,0) 70%),
+                           linear-gradient(180deg, rgba(255,255,255,.07), rgba(255,255,255,0) 30%),
+                           radial-gradient(130% 110% at 50% 45%, rgba(6,16,52,0) 35%, rgba(6,16,52,.82) 100%); }
+  @media (prefers-reduced-motion:reduce) { body::before { animation:none; } }
+  .ds { position:relative; z-index:1; width:calc(100 * var(--u)); display:flex; flex-direction:column; align-items:center; }
+  .ds::before { content:""; position:absolute; z-index:-1; left:4%; right:4%; top:3%; height:calc(108 * var(--u)); border-radius:calc(6 * var(--u));
+                box-shadow:0 calc(4 * var(--u)) calc(10 * var(--u)) rgba(3,10,40,.55), 0 0 calc(14 * var(--u)) rgba(120,175,255,.22); }
+  .half { position:relative; width:100%; height:calc(55 * var(--u));
+          background:radial-gradient(120% 70% at 30% 0%, #ffffff 0%, rgba(255,255,255,0) 60%),
+                     linear-gradient(170deg, #fdfdfe 0%, #f3f4f6 50%, #e4e7eb 100%);
+          box-shadow:inset 0 calc(.3 * var(--u)) 0 #fff, inset 0 calc(-.35 * var(--u)) calc(.3 * var(--u)) rgba(120,130,145,.18),
+                     0 calc(.8 * var(--u)) 0 var(--rim), 0 calc(2.5 * var(--u)) calc(4.5 * var(--u)) rgba(30,40,60,.3); }
+  .top { border-radius:calc(4.5 * var(--u)) calc(4.5 * var(--u)) calc(2 * var(--u)) calc(2 * var(--u)); }
+  .bottom { margin-top:calc(2.6 * var(--u)); border-radius:calc(2 * var(--u)) calc(2 * var(--u)) calc(4.5 * var(--u)) calc(4.5 * var(--u)); }
+  .scr { position:absolute; left:50%; transform:translateX(-50%); width:calc(54 * var(--u)); aspect-ratio:4/3; overflow:hidden; background:#000; }
+  .top .scr { top:calc(7.5 * var(--u)); border-radius:calc(.3 * var(--u));
+              box-shadow:0 0 0 calc(.45 * var(--u)) #3b3f46, 0 0 0 calc(2.4 * var(--u)) #eef0f3, 0 0 0 calc(2.6 * var(--u)) var(--bezel), 0 0 0 calc(2.9 * var(--u)) #fff; }
+  .glass { position:absolute; left:calc(20.6 * var(--u)); right:calc(20.6 * var(--u)); top:calc(5.1 * var(--u)); height:calc(45.3 * var(--u));
+           pointer-events:none; border-radius:calc(.5 * var(--u)); background:linear-gradient(125deg, rgba(255,255,255,.16) 0%, rgba(255,255,255,.05) 38%, transparent 38.5%); }
+  .bottom .scr { top:calc(8.5 * var(--u)); border-radius:calc(.3 * var(--u));
+                 box-shadow:0 0 0 calc(.45 * var(--u)) #3b3f46, 0 0 0 calc(1.1 * var(--u)) #e9ecef, 0 0 0 calc(1.3 * var(--u)) var(--bezel), 0 0 0 calc(1.6 * var(--u)) #fff; }
+  .grille { position:absolute; top:calc(18 * var(--u)); width:calc(6.6 * var(--u)); height:calc(17 * var(--u));
+            background:radial-gradient(circle at 50% 45%, #9aa1ab 26%, #c3c8cf 34%, transparent 42%) 0 0 / calc(2.2 * var(--u)) calc(2.2 * var(--u)); }
+  .grille.l { left:calc(7.2 * var(--u)); } .grille.r { right:calc(7.2 * var(--u)); }
+  /* the hinge: a barrel across the join, the mic in the middle and the lights on the right */
+  .barrel { position:absolute; z-index:2; left:19%; right:19%; top:calc(-2.7 * var(--u)); height:calc(5.2 * var(--u)); border-radius:calc(2.6 * var(--u));
+            background:linear-gradient(180deg, #d4d8de 0%, #ffffff 30%, #f3f4f6 55%, #dde1e6 80%, #c3c8cf 100%);
+            box-shadow:0 calc(.5 * var(--u)) calc(.9 * var(--u)) rgba(30,40,60,.22), inset 0 0 0 1px rgba(120,130,145,.18); }
+  .mic { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); width:calc(.8 * var(--u)); aspect-ratio:1; border-radius:50%;
+         background:#9aa1ab; box-shadow:inset 0 1px 1px rgba(0,0,0,.4), 0 1px 0 #fff; }
+  .leds { position:absolute; right:8%; top:50%; transform:translateY(-50%); display:flex; gap:calc(1.6 * var(--u)); }
+  .led, .led2 { width:calc(.9 * var(--u)); aspect-ratio:1; border-radius:50%; background:#d3d7dc; box-shadow:inset 0 1px 1px rgba(0,0,0,.25); }
+  .led { background:#4fe36a; box-shadow:0 0 calc(.9 * var(--u)) #4fe36a, inset 0 -1px 1px rgba(0,0,0,.25); }
+  .led.busy { background:#ffb21f; box-shadow:0 0 calc(.9 * var(--u)) #ffb21f; }
+
+  /* controls on the bottom half */
+  .btn { position:absolute; display:grid; place-items:center; cursor:pointer; touch-action:none; transition:transform .05s, box-shadow .05s, background .05s; }
+  .shoulder { z-index:1; top:calc(-2.5 * var(--u)); width:calc(19 * var(--u)); height:calc(4.6 * var(--u)); padding-bottom:calc(1.4 * var(--u));
+              color:var(--letter); font:900 calc(1.5 * var(--u))/1 Nunito, sans-serif;
+              background:linear-gradient(180deg, #ffffff, #eceef1 60%, #dcdfe4); box-shadow:0 calc(.4 * var(--u)) 0 var(--btnedge), inset 0 0 0 1px rgba(120,130,145,.2); }
+  .shoulder.l { left:calc(.6 * var(--u)); border-radius:calc(4 * var(--u)) calc(1 * var(--u)) 0 0; }
+  .shoulder.r { right:calc(.6 * var(--u)); border-radius:calc(1 * var(--u)) calc(4 * var(--u)) 0 0; }
+  .shoulder.on { transform:translateY(calc(.6 * var(--u))); color:#6b727c; background:linear-gradient(180deg, #d3d7dc, #b9bec6);
+                box-shadow:0 calc(.1 * var(--u)) 0 var(--btnedge), inset 0 calc(.3 * var(--u)) calc(.5 * var(--u)) rgba(80,90,105,.3); }
+  .dpad { position:absolute; left:calc(5 * var(--u)); top:calc(17 * var(--u)); width:calc(13 * var(--u)); aspect-ratio:1; cursor:pointer; touch-action:none; }
+  .dpad::before { content:""; position:absolute; inset:calc(-1.3 * var(--u)); border-radius:50%;
+                  background:radial-gradient(circle, #e4e7eb 55%, #eef0f2 72%, #f7f8f9 100%); box-shadow:inset 0 calc(.4 * var(--u)) calc(.8 * var(--u)) rgba(80,90,105,.2); }
+  .cross { position:absolute; inset:0; transition:transform .06s; transform:perspective(calc(40 * var(--u))); }
+  .cross .arm { position:absolute; background:linear-gradient(180deg, var(--btn), var(--btn2)); border-radius:calc(.7 * var(--u));
+                box-shadow:0 calc(.55 * var(--u)) 0 var(--btnedge), 0 calc(.9 * var(--u)) calc(1 * var(--u)) rgba(60,70,85,.25), inset 0 0 0 1px rgba(120,130,145,.15); }
+  .cross .h { left:0; right:0; top:33.3%; height:33.4%; } .cross .v { top:0; bottom:0; left:33.3%; width:33.4%; }
+  .cross::after { content:""; position:absolute; left:39%; top:39%; width:22%; height:22%; border-radius:50%;
+                  background:radial-gradient(circle at 50% 35%, #dfe2e6, #f4f5f7 80%); box-shadow:inset 0 1px 2px rgba(80,90,105,.3); }
+  .cross .d { position:absolute; width:33.4%; height:33.4%; display:grid; place-items:center; color:#c3c8cf; font-size:calc(1.3 * var(--u)); border-radius:calc(.6 * var(--u)); }
+  .cross .d.up { left:33.3%; top:0; } .cross .d.down { left:33.3%; bottom:0; }
+  .cross .d.left { left:0; top:33.3%; } .cross .d.right { right:0; top:33.3%; }
+  .cross .d.on { color:#6b727c; background:rgba(110,120,135,.42); box-shadow:inset 0 calc(.2 * var(--u)) calc(.5 * var(--u)) rgba(80,90,105,.35); }
+  .dpad:has(.d.left.on) .cross { transform:perspective(calc(40 * var(--u))) rotateY(-14deg) translateX(calc(-.2 * var(--u))); }
+  .dpad:has(.d.right.on) .cross { transform:perspective(calc(40 * var(--u))) rotateY(14deg) translateX(calc(.2 * var(--u))); }
+  .dpad:has(.d.up.on) .cross { transform:perspective(calc(40 * var(--u))) rotateX(14deg); }
+  .dpad:has(.d.down.on) .cross { transform:perspective(calc(40 * var(--u))) rotateX(-14deg); }
+  .face { position:absolute; right:calc(4.5 * var(--u)); top:calc(16.5 * var(--u)); width:calc(14.5 * var(--u)); aspect-ratio:1; }
+  .face .btn { width:calc(5.2 * var(--u)); aspect-ratio:1; border-radius:50%; font:800 calc(1.9 * var(--u))/1 Nunito, sans-serif; color:var(--letter);
+               background:radial-gradient(circle at 40% 30%, #ffffff 0%, #f5f6f8 50%, #e2e5e9 100%);
+               box-shadow:0 0 0 calc(.35 * var(--u)) rgba(120,130,145,.14), 0 calc(.55 * var(--u)) 0 var(--btnedge), 0 calc(.9 * var(--u)) calc(1 * var(--u)) rgba(60,70,85,.22); }
+  .face .x { left:calc(4.65 * var(--u)); top:0; } .face .b { left:calc(4.65 * var(--u)); bottom:0; }
+  .face .y { left:0; top:calc(4.65 * var(--u)); } .face .a { right:0; top:calc(4.65 * var(--u)); }
+  .face .btn.on { transform:translateY(calc(.45 * var(--u))); color:#6b727c; background:radial-gradient(circle at 50% 60%, #d9dce1 0%, #bcc1c8 80%);
+                  box-shadow:0 0 0 calc(.35 * var(--u)) rgba(120,130,145,.2), 0 calc(.1 * var(--u)) 0 var(--btnedge), inset 0 calc(.3 * var(--u)) calc(.6 * var(--u)) rgba(80,90,105,.35); }
+  .small { position:absolute; right:calc(6.8 * var(--u)); width:calc(2.3 * var(--u)); aspect-ratio:1; border-radius:50%;
+           background:radial-gradient(circle at 40% 30%, #ffffff, #e4e7eb 80%); box-shadow:0 calc(.3 * var(--u)) 0 var(--btnedge), 0 0 0 calc(.25 * var(--u)) rgba(120,130,145,.14); }
+  .small.start { top:calc(37 * var(--u)); } .small.select { top:calc(41.2 * var(--u)); }
+  .tag { position:absolute; right:calc(10 * var(--u)); color:#a3a9b2; font:800 calc(1.05 * var(--u))/1 Nunito, sans-serif; letter-spacing:.08em; }
+  .legend { margin-top:calc(2.6 * var(--u)); padding:.45em 1.2em; border-radius:999px; background:rgba(6,16,52,.55); box-shadow:inset 0 0 0 1px rgba(255,255,255,.12);
+            color:rgba(255,255,255,.78); font:600 max(11px, calc(1.5 * var(--u)))/1.3 Nunito, sans-serif; text-align:center; }
+  .legend b { color:var(--gold); font-weight:800; }
+  @media (pointer:coarse) { .legend { visibility:hidden; } }
+
+  /* screens */
+  .mk { font-family:'Luckiest Guy', 'Arial Black', sans-serif; font-weight:400; letter-spacing:.04em; color:var(--gold);
+        -webkit-text-stroke:calc(.36 * var(--u)) #a12a00; paint-order:stroke fill; text-shadow:0 .08em 0 #6b1a00; }
+  .band { position:absolute; left:0; right:0; display:flex; align-items:center; padding:0 4%; }
+  .band.title { top:0; height:15%; background:linear-gradient(180deg, #6fa2ff, #2f62d6); border-bottom:calc(.4 * var(--u)) solid var(--ink); }
+  .band.name { bottom:0; height:22%; justify-content:space-between; background:linear-gradient(180deg, rgba(11,26,74,0), rgba(11,26,74,.85) 35%); }
+  #mtitle { font-size:calc(3.6 * var(--u)); transform:skew(-8deg); white-space:nowrap; }
+  #mname { font-size:calc(5 * var(--u)); transform:skew(-8deg); }
+  #mkart { font:800 calc(2 * var(--u))/1 Nunito, sans-serif; padding:.45em .9em; border-radius:999px; background:var(--ink); border:2px solid #fff; white-space:nowrap; }
+  #mshot { position:absolute; inset:15% 0 0 0; background:#000 50% 100%/114% auto no-repeat; image-rendering:pixelated; }
+  canvas { position:absolute; inset:0; width:100%; height:100%; display:block; background:#000; }
+  .msg { position:absolute; inset:0; display:grid; place-items:center; text-align:center; padding:8%; background:rgba(0,0,0,.6);
+         font:800 calc(2.2 * var(--u))/1.4 Nunito, sans-serif; }
+  .recdot { position:absolute; left:2%; top:3%; padding:.2em .6em; border-radius:.4em; background:rgba(0,0,0,.55); color:#ff5252;
+            font:900 calc(1.8 * var(--u))/1.2 Nunito, sans-serif; }
+  .checks { position:absolute; inset:0; display:flex; flex-direction:column;
+            background:repeating-conic-gradient(#3f78ec 0 25%, #3570e4 0 50%) 0 0 / 8.5% 11.33%, #3570e4; animation:checks 5s linear infinite; }
+  @keyframes checks { to { background-position:8.5% 11.33%, 0 0; } }
+  .grid { flex:1; display:flex; flex-direction:column; justify-content:center; gap:3.5%; padding:3% 0 1%; }
+  .grow { display:flex; justify-content:center; gap:3.5%; }
+  .tile { position:relative; width:17%; aspect-ratio:1; padding:0; border:0; border-radius:10%; cursor:pointer;
+          background:#000 center/cover no-repeat; image-rendering:pixelated; box-shadow:0 0 0 2px #fff, 0 3px 0 2px var(--ink); }
+  .tile.sel { transform:scale(1.08); }
+  .tile.sel::after { content:""; position:absolute; inset:-14%; pointer-events:none; animation:bracket .7s ease-in-out infinite alternate;
+    --c:#ff9d00; --t:calc(.5 * var(--u)); --l:30%; background-repeat:no-repeat; filter:drop-shadow(0 1px 0 #6b1a00);
+    background-image:linear-gradient(var(--c),var(--c)),linear-gradient(var(--c),var(--c)),linear-gradient(var(--c),var(--c)),linear-gradient(var(--c),var(--c)),
+                     linear-gradient(var(--c),var(--c)),linear-gradient(var(--c),var(--c)),linear-gradient(var(--c),var(--c)),linear-gradient(var(--c),var(--c));
+    background-position:top left,top left,top right,top right,bottom left,bottom left,bottom right,bottom right;
+    background-size:var(--l) var(--t),var(--t) var(--l),var(--l) var(--t),var(--t) var(--l),var(--l) var(--t),var(--t) var(--l),var(--l) var(--t),var(--t) var(--l); }
+  @keyframes bracket { to { inset:-8%; } }
+  .kartstep .tile:not(.sel) { filter:grayscale(.7) brightness(.55); }
+  .tile.course { width:40%; aspect-ratio:4/3; border-radius:6%; }
+  .bar2 { height:19%; display:flex; align-items:center; justify-content:space-between; gap:3%; padding:0 3.5%;
+          background:linear-gradient(180deg, #2f62d6, #1d46a8); border-top:calc(.4 * var(--u)) solid var(--ink); }
+  .pill { height:68%; padding:0 5%; border-radius:999px; border:2px solid #fff; cursor:pointer; color:var(--ink);
+          background:linear-gradient(180deg, #9ad8ff, #3d98ea); box-shadow:0 calc(.4 * var(--u)) 0 var(--ink);
+          font:400 calc(2.8 * var(--u))/1 'Luckiest Guy', 'Arial Black', sans-serif; letter-spacing:.06em; }
+  .pill.red { background:linear-gradient(180deg, #ff6a4a, #d8300f); color:#fff; box-shadow:0 calc(.4 * var(--u)) 0 #6b1404; }
+  .pill.gold { background:linear-gradient(180deg, #ffd84a, #f0a400); }
+  .pill.on { background:linear-gradient(180deg, #ff6a4a, #d8300f); color:#fff; }
+  .pill:disabled { visibility:hidden; }
+  .kartpick { display:flex; align-items:center; gap:4%; flex:1; justify-content:center; height:100%; }
+  .round { height:58%; aspect-ratio:1; padding:0; border-radius:50%; }
+  .menu:not(.kartstep) .round { visibility:hidden; }
+  /* the touch screen while racing */
+  .panel { flex:1; display:grid; grid-template-rows:auto 1fr auto; gap:4%; padding:5% 5% 4%; }
+  .stats { display:flex; justify-content:space-between; align-items:center; padding:.5em .9em; border-radius:999px; background:rgba(11,26,74,.75);
+           font:800 calc(2 * var(--u))/1 Nunito, sans-serif; }
+  .stats b { color:var(--gold); font-weight:900; }
+  .tiles { display:grid; grid-template-columns:repeat(2, 1fr); gap:5%; }
+  .tiles .pill { height:auto; padding:.55em 0; font-size:calc(2.9 * var(--u)); }
+  .tune { display:flex; justify-content:space-between; gap:4%; }
+  .tune > div { flex:1; display:flex; align-items:center; justify-content:space-between; padding:.35em .5em; border-radius:999px; background:rgba(11,26,74,.75);
+                font:800 calc(1.9 * var(--u))/1 Nunito, sans-serif; }
+  .tune button { width:2em; height:2em; border-radius:50%; border:2px solid #fff; background:#2f62d6; color:#fff; font:900 1em/1 Nunito, sans-serif; cursor:pointer; padding:0; }
+  button:focus-visible { outline:3px solid var(--gold); outline-offset:2px; }
+  .touchonly { display:none; }
+
+  /* Phones and tablets: drawn to scale, the DS's buttons are too small for thumbs, so the
+     handheld comes apart into a grid. The screens keep their look (their insides are sized
+     in --u, set from each screen's width --sw); the D-pad, A/B/X/Y and L/R grow to thumb size.
+     Menus show the two screens (tap the tiles); racing shows the top screen between the
+     controls, with the touch screen's buttons in a row under it. */
+  @media (pointer:coarse) {
+    :root { --u:4px; --gap:12px; }
+    body { -webkit-touch-callout:none; }
+    .touchonly { display:block; }
+    .ds { display:grid; width:100vw; height:100svh; gap:var(--gap); place-content:center; justify-items:center; align-items:center;
+          padding:max(8px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left)); }
+    .ds::before, .grille, .glass, .barrel, .small, .tag, .legend { display:none; }
+    .half { display:contents; }
+    /* the margin makes room for the bezel (box-shadows, up to 2.9u): a screen takes 1.11 sw by 0.86 sw */
+    .scr { position:relative; left:auto; top:auto !important; transform:none; --u:calc(var(--sw) / 54); width:var(--sw); margin:calc(3 * var(--u)); }
+    .top .scr { grid-area:top; } .bottom .scr { grid-area:bot; }
+    /* controls, sized in --pad */
+    .shoulder { position:relative; top:auto; left:auto !important; right:auto !important; grid-area:L; width:var(--pad); height:52px; padding:0;
+                font-size:20px; border-radius:22px 10px 10px 10px; }
+    .shoulder.r { grid-area:R; border-radius:10px 22px 10px 10px; }
+    .shoulder.on { transform:translateY(3px); }
+    .dpad { position:relative; left:auto; top:auto; grid-area:pad; width:var(--pad); }
+    .cross .d { font-size:calc(var(--pad) * .09); }
+    .face { position:relative; right:auto; top:auto; grid-area:face; width:calc(var(--pad) * 1.08); }
+    .face .btn { width:35%; font-size:calc(var(--pad) * .13); }
+    .face .x { left:32.5%; top:0; } .face .b { left:32.5%; bottom:0; }
+    .face .y { left:0; top:32.5%; } .face .a { right:0; left:auto; top:32.5%; }
+    body:not(.playing) :is(.shoulder, .dpad, .face) { display:none; }
+    /* racing: the touch screen's buttons, without the screen */
+    body.playing .bottom .scr, #gbottom, .panel { display:contents; }
+    body.playing :is(.stats, .tune) { display:none; }
+    .tiles { grid-area:tiles; display:flex; flex-wrap:wrap; justify-content:center; gap:8px; }
+    .tiles .pill { height:auto; padding:.55em .85em; font-size:14px; box-shadow:0 3px 0 var(--ink); }
+  }
+  @media (pointer:coarse) and (orientation:portrait) {
+    .ds { --sw:min((100vw - 20px) / 1.11, (100svh - var(--gap) - 16px) / 1.72); grid-template-areas:"top" "bot"; }
+    body.playing .ds { --pad:min(38vw, 27svh); --sw:min((100vw - 20px) / 1.11, (100svh - 1.08 * var(--pad) - 52px - 84px - 3 * var(--gap) - 40px) / 0.86);
+                       grid-template-areas:"top top" "tiles tiles" "L R" "pad face"; grid-template-columns:1fr 1fr; }
+    body.playing .ds :is(.shoulder.l, .dpad) { justify-self:start; margin-left:4vw; }
+    body.playing .ds :is(.shoulder.r, .face) { justify-self:end; margin-right:4vw; }
+    body.playing .tiles { margin-bottom:calc(var(--gap) * 2); }
+  }
+  @media (pointer:coarse) and (orientation:landscape) {
+    .ds { --sw:min((100vw - 20px - var(--gap)) / 2.22, (100svh - 16px) / 0.86); grid-template-areas:"top bot"; }
+    body.playing .ds { --pad:min(19vw, 46svh); --sw:min((100vw - 2.2 * var(--pad) - 2 * var(--gap) - 20px) / 1.11, (100svh - 46px - var(--gap) - 16px) / 0.86);
+                       grid-template-areas:"L top R" "pad top face" "pad tiles face"; grid-template-rows:auto 1fr auto; }
+    body.playing .ds :is(.dpad, .face) { align-self:end; margin-bottom:2svh; }
+  }
+</style></head><body>
+<div class="ds" id="ds">
+  <div class="half top">
+    <div class="grille l"></div><div class="grille r"></div>
+    <div class="scr" id="topscr">
+      <div id="mtop">
+        <div id="mshot"></div>
+        <div class="band title"><span class="mk" id="mtitle">Select Character</span></div>
+        <div class="band name"><span class="mk" id="mname">Mario</span><span id="mkart">Own kart</span></div>
+      </div>
+      <div id="gtop" hidden>
+        <canvas id="c" width="640" height="480"></canvas>
+        <div class="recdot" id="recdot" hidden>&#9679; REC <span id="rectime">0:00</span></div>
+        <div class="msg" id="msg" hidden>Connecting&hellip;</div>
+      </div>
+    </div>
+    <div class="glass"></div>
+  </div>
+  <div class="half bottom">
+    <div class="shoulder l btn" data-key="5">L</div><div class="shoulder r btn" data-key="4">R</div>
+    <div class="barrel"><div class="mic"></div><div class="leds"><div class="led" id="led"></div><div class="led2"></div></div></div>
+    <div class="dpad" id="dpad"><div class="cross">
+      <div class="arm h"></div><div class="arm v"></div>
+      <div class="d up" data-dir="up">&#9650;</div><div class="d down" data-dir="down">&#9660;</div>
+      <div class="d left" data-dir="left">&#9664;</div><div class="d right" data-dir="right">&#9654;</div>
+    </div></div>
+    <div class="face">
+      <div class="btn x" data-btn="x">X</div><div class="btn y" data-btn="y">Y</div>
+      <div class="btn a" data-key="0" data-btn="a">A</div><div class="btn b" data-key="1" data-btn="b">B</div>
+    </div>
+    <div class="small start"></div><div class="small select"></div>
+    <div class="tag" style="top:calc(37.6 * var(--u))">START</div>
+    <div class="tag" style="top:calc(41.8 * var(--u))">SELECT</div>
+    <div class="scr">
+      <div class="checks menu" id="mbottom">
+        <div class="grid" id="mgrid">GRID_HTML</div>
+        <div class="grid" id="cgrid" hidden><div class="grow">COURSE_HTML</div></div>
+        <div class="bar2">
+          <button class="pill red" id="mback" aria-label="Back">&#8617;</button>
+          <div class="kartpick"><button class="pill gold round" id="kprev" aria-label="Previous kart">&#9664;</button>
+            <button class="pill gold round" id="knext" aria-label="Next kart">&#9654;</button></div>
+          <button class="pill" id="mok">OK</button>
+        </div>
+      </div>
+      <div class="checks" id="gbottom" hidden>
+        <div class="panel">
+          <div class="stats"><span><b id="fps">0.0</b> fps</span><span id="gkart">Mario</span><span>step <b id="ck">?</b></span></div>
+          <div class="tiles">
+            <button class="pill gold" id="karts">Karts</button><button class="pill" data-cmd="restart">Restart</button>
+            <button class="pill" id="music" hidden>&#9835; Music</button><button class="pill" id="rec">&#9679; Rec</button>
+            <button class="pill touchonly" id="autogas">Auto gas</button>
+          </div>
+          <div class="tune">
+            <div><button data-cmd="steps-">&minus;</button><span>steps <b id="steps">?</b></span><button data-cmd="steps+">+</button></div>
+            <div><button data-cmd="guidance-">&minus;</button><span>guide <b id="guid">?</b></span><button data-cmd="guidance+">+</button></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="legend" id="legend"></div>
+</div>
+<script>
+// ---- Shared state ----
+const KARTS = KARTS_JSON, GRID = GRID_JSON, NAMES = NAMES_JSON;
+const TRACKS = TRACKS_JSON;                         // [{id, name, prefix, music}]; several = a course select first
+const keys = [0, 0, 0, 0, 0, 0];                    // up(A) down(B) left right drift(R) item(L)
+const held = [0, 0, 0, 0, 0, 0];                    // what the player holds; keys adds auto gas
+const KEYMAP = { ArrowUp: 0, ArrowDown: 1, ArrowLeft: 2, ArrowRight: 3, " ": 4, x: 5, X: 5 };
+const $ = id => document.getElementById(id);
+const ctx = $("c").getContext("2d"), msg = $("msg");
+let ws = null, lastSent = "", playing = false;
+const sel = { row: 0, col: 0, kart: 1, track: 0, step: TRACKS.length > 1 ? "course" : "character" };
+
+// The drawn buttons light up with the keys: A = gas, B = brake, D-pad = steering, R = drift, L = item.
+const DIR_OF_KEY = { 2: "left", 3: "right" };
+function light(i, on) {
+  document.querySelectorAll('[data-key="' + i + '"]').forEach(b => b.classList.toggle("on", !!on));
+  if (DIR_OF_KEY[i]) document.querySelector('.d.' + DIR_OF_KEY[i]).classList.toggle("on", !!on);
+}
+function flash(el) { el.classList.add("on"); setTimeout(() => el.classList.remove("on"), 140); }
+
+function send(o) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); }
+function sendKeys() { const s = keys.join(""); if (s !== lastSent) { lastSent = s; send({ keys }); } }
+// Auto gas (touch screens): A is held unless braking, so one thumb is free for B and R.
+let autoGas = matchMedia("(pointer:coarse)").matches;
+try { const a = localStorage.getItem("mkds-autogas"); if (a) autoGas = a === "on"; } catch (e) {}
+function setKey(i, on) {
+  held[i] = on ? 1 : 0;
+  held.forEach((h, j) => { keys[j] = h; });
+  if (autoGas && playing && !held[1]) keys[0] = 1;
+  keys.forEach((k, j) => light(j, k));
+  if (playing) sendKeys();
+}
+function showAutoGas() { $("autogas").textContent = autoGas ? "Auto gas: on" : "Auto gas: off"; $("autogas").classList.toggle("gold", autoGas); }
+$("autogas").addEventListener("click", e => {
+  autoGas = !autoGas; showAutoGas(); setKey(0, held[0]); e.currentTarget.blur();
+  try { localStorage.setItem("mkds-autogas", autoGas ? "on" : "off"); } catch (e) {}
+});
+showAutoGas();
+
+// ---- Kart select ----
+try { const t = TRACKS.findIndex(t => t.id === localStorage.getItem("mkds-track")); if (t >= 0) sel.track = t; } catch (e) {}
+const track = () => TRACKS[sel.track];
+try { const k = localStorage.getItem("mkds-kart"); if (k && KARTS[track().prefix + k]) {
+  const [c, n] = k.split("_"); GRID.forEach((r, i) => { const j = r.indexOf(c); if (j >= 0) { sel.row = i; sel.col = j; } }); sel.kart = +n; } } catch (e) {}
+const who = () => GRID[sel.row][sel.col], kartId = () => track().prefix + who() + "_" + sel.kart;
+const kartsOf = c => [1, 2].filter(n => KARTS[track().prefix + c + "_" + n]);
+const kartText = () => (sel.kart === 1 ? "Own kart" : "Standard kart");
+function drawMenu() {
+  const course = sel.step === "course";
+  $("mgrid").hidden = course; $("cgrid").hidden = !course; $("mkart").hidden = course;
+  $("mback").disabled = !(sel.step === "kart" || (sel.step === "character" && TRACKS.length > 1));
+  $("kprev").disabled = $("knext").disabled = course;
+  showMusic(); if (music.ctx && music.on) startMusic();
+  if (course) {
+    $("mtitle").textContent = "Select Course"; $("mname").textContent = track().name; $("mok").textContent = "OK";
+    $("mshot").style.backgroundImage = "url(portrait/" + track().prefix + "mario_1.jpg)";
+    document.querySelectorAll("#cgrid .tile").forEach(t => t.classList.toggle("sel", +t.dataset.t === sel.track));
+    $("mbottom").classList.remove("kartstep");
+    return;
+  }
+  // the character tiles show this track's start line
+  document.querySelectorAll("#mgrid .tile").forEach(t => { const n = kartsOf(t.dataset.c)[0];
+    t.hidden = !n; t.style.backgroundImage = "url(portrait/" + track().prefix + t.dataset.c + "_" + n + "-face.png)"; });
+  const c = who(), ks = kartsOf(c);
+  if (!ks.includes(sel.kart)) sel.kart = ks[0] || 1;
+  $("mbottom").classList.toggle("kartstep", sel.step === "kart");
+  $("mtitle").textContent = sel.step === "kart" ? "Select Kart" : "Select Character";
+  $("mname").textContent = NAMES[c];
+  $("mkart").textContent = kartText() + (ks.length > 1 ? "  " + sel.kart + "/" + ks.length : "");
+  $("mshot").style.backgroundImage = "url(portrait/" + kartId() + ".jpg)";
+  $("kprev").disabled = $("knext").disabled = ks.length < 2;
+  $("mok").textContent = sel.step === "kart" ? "Start" : "OK";
+  document.querySelectorAll("#mgrid .tile").forEach(t => t.classList.toggle("sel", t.dataset.c === c));
+}
+function moveSel(dr, dc) {
+  if (sel.step === "course") { if (dc) sel.track = (sel.track + dc + TRACKS.length) % TRACKS.length; drawMenu(); return; }
+  if (sel.step === "kart") { if (dc) { const ks = kartsOf(who()); sel.kart = ks[(ks.indexOf(sel.kart) + dc + ks.length) % ks.length]; } drawMenu(); return; }
+  if (dr) {  // keep roughly the same horizontal place between the 3- and 2-wide rows
+    const from = GRID[sel.row].length, row = (sel.row + dr + GRID.length) % GRID.length, to = GRID[row].length;
+    sel.col = Math.min(to - 1, Math.round((sel.col + 0.5) * to / from - 0.5)); sel.row = row;
+  }
+  if (dc) sel.col = (sel.col + dc + GRID[sel.row].length) % GRID[sel.row].length;
+  drawMenu();
+}
+function confirmSel() {
+  if (sel.step === "course") { sel.step = "character"; drawMenu(); return; }
+  if (sel.step === "character") { sel.step = "kart"; drawMenu(); return; }
+  try { localStorage.setItem("mkds-kart", who() + "_" + sel.kart); localStorage.setItem("mkds-track", track().id); } catch (e) {}
+  startGame();
+}
+function backSel() {
+  if (sel.step === "kart") sel.step = "character"; else if (sel.step === "character" && TRACKS.length > 1) sel.step = "course"; else return;
+  drawMenu();
+}
+function showMode(game) {
+  $("mtop").hidden = $("mbottom").hidden = game; $("gtop").hidden = $("gbottom").hidden = !game;
+  document.body.classList.toggle("playing", game);
+  $("legend").innerHTML = game
+    ? "<b>&uarr;</b> gas (A) &middot; <b>&darr;</b> brake (B) &middot; <b>&larr; &rarr;</b> steer &middot; <b>Space</b> drift (R) &middot; <b>X</b> item (L) &middot; <b>Esc</b> karts"
+    : "<b>Arrows</b> choose &middot; <b>Enter</b> select &middot; <b>Esc</b> back";
+}
+function startGame() {
+  playing = true; showMode(true); setKey(0, held[0]);
+  $("gkart").textContent = NAMES[who()] + (sel.kart === 2 ? " (Std)" : "") + (TRACKS.length > 1 ? " · " + track().name : "");
+  ctx.fillStyle = "#000"; ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+  msg.textContent = "Connecting…"; msg.hidden = false;
+  connect();
+}
+function openMenu() {
+  playing = false; held.forEach((_, i) => setKey(i, 0));
+  if (rec.mr) rec.mr.stop();
+  if (ws) { const w = ws; ws = null; w.close(); }
+  sel.step = "character"; showMode(false); drawMenu();
+}
+document.querySelectorAll("#cgrid .tile").forEach(t => t.addEventListener("click", () => {
+  sel.track = +t.dataset.t; sel.step = "character"; drawMenu();
+}));
+document.querySelectorAll("#mgrid .tile").forEach(t => t.addEventListener("click", () => {
+  GRID.forEach((r, i) => { const j = r.indexOf(t.dataset.c); if (j >= 0) { sel.row = i; sel.col = j; } });
+  sel.step = "kart"; drawMenu();
+}));
+$("kprev").addEventListener("click", () => moveSel(0, -1));
+$("knext").addEventListener("click", () => moveSel(0, 1));
+$("mok").addEventListener("click", confirmSel);
+$("mback").addEventListener("click", backSel);
+$("karts").addEventListener("click", openMenu);
+document.querySelectorAll("[data-cmd]").forEach(b => b.addEventListener("click", () => { send({ cmd: b.dataset.cmd }); b.blur(); }));
+
+// ---- Keyboard ----
+const MENU_DIRS = { ArrowUp: [-1, 0, "up"], ArrowDown: [1, 0, "down"], ArrowLeft: [0, -1, "left"], ArrowRight: [0, 1, "right"] };
+addEventListener("keydown", e => {
+  if (!playing) {
+    const d = MENU_DIRS[e.key];
+    if (d) { moveSel(d[0], d[1]); flash(document.querySelector(".d." + d[2])); }
+    else if (["Enter", " ", "a", "A"].includes(e.key)) { flash(document.querySelector(".face .a")); confirmSel(); }
+    else if (["Escape", "Backspace", "b", "B"].includes(e.key)) { flash(document.querySelector(".face .b")); backSel(); }
+    else return;
+    e.preventDefault(); return;
+  }
+  if (e.key in KEYMAP) { e.preventDefault(); if (!e.repeat) setKey(KEYMAP[e.key], 1); }
+  else if (e.key === "Escape") { e.preventDefault(); openMenu(); }
+  else if (e.key === "Backspace") { e.preventDefault(); send({ cmd: "restart" }); }
+  else if (e.key === "r" || e.key === "R") toggleRec();
+  else if (e.key === "m" || e.key === "M") toggleMusic();
+  else if (e.key === "[") send({ cmd: "guidance-" }); else if (e.key === "]") send({ cmd: "guidance+" });
+  else if (e.key === "-") send({ cmd: "steps-" }); else if (e.key === "=") send({ cmd: "steps+" });
+});
+addEventListener("keyup", e => { if (playing && e.key in KEYMAP) { e.preventDefault(); setKey(KEYMAP[e.key], 0); } });
+addEventListener("blur", () => held.forEach((_, i) => setKey(i, 0)));  // don't leave keys stuck down
+addEventListener("contextmenu", e => e.preventDefault());
+
+// ---- Touch: the drawn buttons are the controls. Each finger is tracked on its own. ----
+const buzz = () => navigator.vibrate && navigator.vibrate(8);
+document.querySelectorAll(".btn[data-key], .face .btn").forEach(b => {
+  b.addEventListener("pointerdown", e => {
+    e.preventDefault(); b.setPointerCapture(e.pointerId); buzz();
+    if (!playing) { flash(b); if (b.dataset.btn === "a") confirmSel(); else if (b.dataset.btn === "b") backSel(); return; }
+    if (b.dataset.key !== undefined) setKey(+b.dataset.key, 1);
+  });
+  ["pointerup", "pointercancel", "lostpointercapture"].forEach(t => b.addEventListener(t, () => { if (playing && b.dataset.key !== undefined) setKey(+b.dataset.key, 0); }));
+});
+// D-pad: one touch area; slide between directions without lifting.
+const dpad = $("dpad");
+function padDir(e) {
+  const r = dpad.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5;
+  return Math.abs(x) > Math.abs(y) ? (x < 0 ? "left" : "right") : (y < 0 ? "up" : "down");
+}
+dpad.addEventListener("pointerdown", e => {
+  e.preventDefault(); dpad.setPointerCapture(e.pointerId); buzz();
+  const d = padDir(e);
+  if (!playing) { flash(document.querySelector(".d." + d)); const m = { up: [-1, 0], down: [1, 0], left: [0, -1], right: [0, 1] }[d]; moveSel(m[0], m[1]); return; }
+  setKey(2, d === "left"); setKey(3, d === "right");
+});
+dpad.addEventListener("pointermove", e => { if (playing && dpad.hasPointerCapture(e.pointerId)) { const d = padDir(e); setKey(2, d === "left"); setKey(3, d === "right"); } });
+["pointerup", "pointercancel", "lostpointercapture"].forEach(t => dpad.addEventListener(t, () => { if (playing) { setKey(2, 0); setKey(3, 0); } }));
+
+// ---- Recording: the browser records the top screen itself, with the held keys drawn in. ----
+const rec = { mr: null, chunks: [], t0: 0, timer: null };
+$("rec").addEventListener("click", e => { toggleRec(); e.currentTarget.blur(); });
+function drawRecKeys() {
+  const names = ["A", "B", "◀", "▶", "R", "L"], held = names.filter((_, i) => keys[i]).join(" ");
+  if (!held) return;
+  ctx.font = "bold 22px Nunito, sans-serif"; ctx.textBaseline = "middle";
+  const w = ctx.measureText(held).width + 24, h = 34, x = 12, y = ctx.canvas.height - h - 12;
+  ctx.fillStyle = "rgba(0,0,0,.55)"; ctx.fillRect(x, y, w, h); ctx.fillStyle = "#ffb21f"; ctx.fillText(held, x + 12, y + h / 2 + 1);
+}
+function toggleRec() {
+  if (rec.mr) { rec.mr.stop(); return; }
+  const types = ["video/mp4;codecs=avc1", "video/mp4", "video/webm;codecs=vp9", "video/webm"];
+  const type = window.MediaRecorder && types.find(t => MediaRecorder.isTypeSupported(t));
+  if (!type || !ctx.canvas.captureStream) { alert("Sorry, this browser can't record video."); return; }
+  const mr = new MediaRecorder(ctx.canvas.captureStream(30), { mimeType: type, videoBitsPerSecond: 6e6 });
+  rec.chunks = [];
+  mr.ondataavailable = e => { if (e.data.size) rec.chunks.push(e.data); };
+  mr.onstop = () => {
+    clearInterval(rec.timer); rec.mr = null; $("rec").classList.remove("on"); $("rec").innerHTML = "&#9679; Rec"; $("recdot").hidden = true;
+    const a = document.createElement("a"), d = new Date(), two = n => String(n).padStart(2, "0");
+    a.href = URL.createObjectURL(new Blob(rec.chunks, { type: type.split(";")[0] }));
+    a.download = "mkds-wm-" + [d.getFullYear(), two(d.getMonth() + 1), two(d.getDate()), two(d.getHours()), two(d.getMinutes()), two(d.getSeconds())].join("-")
+                 + (type.includes("mp4") ? ".mp4" : ".webm");
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  };
+  mr.start(1000); rec.mr = mr; rec.t0 = Date.now();
+  $("rec").classList.add("on"); $("rec").innerHTML = "&#9632; Stop"; $("recdot").hidden = false;
+  rec.timer = setInterval(() => { const s = Math.floor((Date.now() - rec.t0) / 1000); $("rectime").textContent = Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }, 500);
+}
+
+// ---- Music: looped with Web Audio (gapless); starts on the first key press or tap. ----
+const music = { on: true, ctx: null, gain: null, src: null, track: null };  // track: whose song plays
+const musicBtn = $("music");
+try { music.on = localStorage.getItem("mkds-music") !== "off"; } catch (e) {}
+function showMusic() {
+  musicBtn.hidden = !track().music;
+  musicBtn.innerHTML = music.on ? "&#9835; Music" : "&#9835; Off"; musicBtn.classList.toggle("on", !music.on);
+}
+async function startMusic() {  // the chosen track's song; switches when the track does
+  const t = track();
+  if (music.track === t.id) return;
+  music.track = t.id;
+  if (music.src) { music.src.stop(); music.src = null; }
+  if (!t.music) return;
+  try {
+    if (!music.ctx) { music.ctx = new AudioContext(); music.gain = music.ctx.createGain(); music.gain.connect(music.ctx.destination); }
+    music.gain.gain.value = music.on ? 0.5 : 0;
+    const buf = await music.ctx.decodeAudioData(await (await fetch("music/" + t.id + ".m4a")).arrayBuffer());
+    if (music.track !== t.id) return;  // another track was chosen while this one loaded
+    const src = music.ctx.createBufferSource();
+    src.buffer = buf; src.loop = true; src.connect(music.gain); src.start(); music.src = src;
+  } catch (e) { musicBtn.hidden = true; }
+}
+function toggleMusic() {
+  music.on = !music.on; showMusic();
+  try { localStorage.setItem("mkds-music", music.on ? "on" : "off"); } catch (e) {}
+  if (music.gain) music.gain.gain.setTargetAtTime(music.on ? 0.5 : 0, music.ctx.currentTime, 0.05);
+  if (music.on) startMusic();
+}
+musicBtn.addEventListener("click", e => { e.stopPropagation(); toggleMusic(); if (music.ctx) music.ctx.resume(); musicBtn.blur(); });
+["keydown", "pointerdown"].forEach(t => addEventListener(t, () => { if (music.on) startMusic(); if (music.ctx) music.ctx.resume(); }, true));
+
+
+// ---- The game: frames in, held keys out, over a websocket. ----
+function connect() {
+  const sock = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + location.pathname.replace(/\/$/, "") + "/ws");
+  ws = sock; sock.binaryType = "blob";
+  sock.onopen = () => { lastSent = ""; send({ cmd: "kart:" + kartId() }); sendKeys(); $("led").classList.remove("busy"); };
+  sock.onmessage = async e => {
+    if (ws !== sock) return;
+    if (typeof e.data === "string") {
+      const s = JSON.parse(e.data);
+      if (s.error) { msg.textContent = s.error; msg.hidden = false; return; }
+      $("fps").textContent = s.fps.toFixed(1); $("ck").textContent = s.ckpt; $("steps").textContent = s.steps; $("guid").textContent = s.guidance.toFixed(1);
+      return;
+    }
+    const img = await createImageBitmap(e.data);
+    msg.hidden = true;
+    ctx.imageSmoothingQuality = "high"; ctx.drawImage(img, 0, 0, ctx.canvas.width, ctx.canvas.height); img.close();
+    if (rec.mr) drawRecKeys();
+  };
+  sock.onclose = () => {
+    if (ws !== sock || !playing) return;  // left for the kart screen on purpose
+    $("led").classList.add("busy"); msg.textContent = "Disconnected. Reconnecting…"; msg.hidden = false; setTimeout(connect, 2000);
+  };
+}
+showMode(false); drawMenu();
+</script>
+</body></html>
