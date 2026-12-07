@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 330" width="980" height="330" role="img" aria-labelledby="dgTitle">
+    <title id="dgTitle">Pipeline: emulator data is encoded by the FLUX VAE and used to train a diffusion transformer; when you play, your keys go over a websocket to a Modal GPU that generates each frame and streams it back.</title>
+    <style>
+  text { font-family: 'Liberation Serif', 'Times New Roman', Times, serif; }
+  .dg-lane text, .dg-glabel { font-weight:600; font-size:13px; fill:#666; text-transform:uppercase; letter-spacing:.08em; }
+  .dg-box rect { fill:#f7f7f7; stroke:#8a8a8a; stroke-width:1.25; }
+  .dg-box rect.hl { stroke:#e5484d; stroke-width:1.75; fill:#fff1f1; }
+  .dg-box text { font-weight:700; font-size:15px; fill:#111; }
+  .dg-box text.sub { font-weight:400; font-size:13px; fill:#555; }
+  .dg-group { fill:rgba(0,0,0,.02); stroke:#8a8a8a; stroke-width:1.25; stroke-dasharray:6 5; }
+  .dg-flow path { fill:none; stroke:#222; stroke-width:1.75; }
+  .dg-label text { font-weight:500; font-size:13.5px; fill:#222; paint-order:stroke; stroke:#fff; stroke-width:5px; stroke-linejoin:round; }
+</style>
+<rect x="0" y="0" width="980" height="330" fill="#fff"/>
+    <defs><marker id="dgArrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,1 L9,5 L0,9 z" fill="#222"/></marker></defs>
+    <g class="dg-lane"><text x="10" y="18">TRAIN · OFFLINE, ONE RTX 6000 ADA</text><text x="10" y="178">PLAY · LIVE, 15 FPS</text></g>
+    <g class="dg-box">
+      <rect x="10" y="34" width="210" height="70"/><text x="26" y="64">DeSmuME ×32</text><text class="sub" x="26" y="86">bot driving, 25 h / track</text>
+      <rect x="260" y="34" width="160" height="70"/><text x="276" y="64">Frames + keys</text><text class="sub" x="276" y="86">128×128 · 15 fps</text>
+      <rect x="460" y="34" width="230" height="70"/><text x="476" y="64">FLUX VAE encoder</text><text class="sub" x="476" y="86">frame → 16×16×16 latent</text>
+      <rect class="hl" x="730" y="34" width="240" height="70"/><text x="746" y="64">Diffusion transformer</text><text class="sub" x="746" y="86">130M · diffusion forcing</text>
+      <rect x="10" y="194" width="200" height="70"/><text x="26" y="224">Browser</text><text class="sub" x="26" y="246">your keys in, frames out</text>
+      <rect class="hl" x="380" y="194" width="250" height="70"/><text x="396" y="224">Diffusion transformer</text><text class="sub" x="396" y="246">last 15 frames + keys · 5 steps</text>
+      <rect x="720" y="194" width="250" height="70"/><text x="736" y="224">FLUX VAE decoder</text><text class="sub" x="736" y="246">latent → 128×128 frame</text>
+    </g>
+    <rect class="dg-group" x="366" y="166" width="614" height="112"/><text class="dg-glabel" x="972" y="182" text-anchor="end">MODAL GPU</text>
+    <g class="dg-flow" marker-end="url(#dgArrow)">
+      <path d="M220,69 H258"/><path d="M420,69 H458"/><path d="M690,69 H728"/>
+      <path d="M850,104 V136 H505 V192"/>
+      <path d="M210,229 H378"/><path d="M630,229 H718"/>
+      <path d="M845,264 V306 H110 V266"/>
+    </g>
+    <g class="dg-label">
+      <text x="520" y="130">trained checkpoint</text>
+      <text x="294" y="221" text-anchor="middle">keys · websocket</text>
+      <text x="675" y="221" text-anchor="middle">latent</text>
+      <text x="478" y="322" text-anchor="middle">JPEG frame · websocket · 15 fps</text>
+    </g>
+  </svg>
