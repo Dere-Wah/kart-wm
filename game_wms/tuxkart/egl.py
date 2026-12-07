@@ -42,6 +42,7 @@ def _loaded_path(soname):
     ctypes.CDLL(soname)
     for line in Path("/proc/self/maps").read_text().splitlines():
         path = line.split()[-1]
-        if Path(path).name == soname:
+        name = Path(path).name
+        if name == soname or name.startswith(soname + "."):  # maps lists the resolved file, e.g. libEGL.so.1.1.0
             return path
     raise RuntimeError(f"loaded {soname} but could not find it in /proc/self/maps")
