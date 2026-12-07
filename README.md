@@ -50,6 +50,14 @@ uv run python -m game_wms.train --data data/lighthouse_latents --preset base --s
 uv run python -m game_wms.tuxkart.web      # play it in the browser (uses runs/base-100k)
 ```
 
+Or skip training: the trained SuperTuxKart model is on Hugging Face at
+[alipanju/supertuxkart-wm](https://huggingface.co/alipanju/supertuxkart-wm).
+
+```bash
+uv run hf download alipanju/supertuxkart-wm --local-dir hf/supertuxkart-wm
+uv run python -m game_wms.tuxkart.web --ckpt hf/supertuxkart-wm/ckpt.pt --data hf/supertuxkart-wm/data
+```
+
 Mario Kart DS needs your own dump of the game at `roms/mkds.nds`; see
 [docs/mario-kart-ds.md](docs/mario-kart-ds.md). Training logs to Weights & Biases by default
 (pass `--no-wandb` to disable it).
@@ -74,5 +82,6 @@ deploy/     export a bundle, the hosted player (Modal), eval, the web page
 
 MIT, see [LICENSE](LICENSE). The vendored `third_party/pystk-data/` package is licensed under
 GPLv3 (see [third_party/pystk-data/LICENSE](third_party/pystk-data/LICENSE)). This repository
-is code only: no ROMs, savestates, gameplay data or model weights. The license covers the code,
-not any game or its assets. A fan project, not affiliated with or endorsed by Nintendo.
+is code only: no ROMs, savestates, gameplay data or model weights (the trained SuperTuxKart
+model is on Hugging Face under CC BY-SA 4.0; the Mario Kart DS models are not released). The
+license covers the code, not any game or its assets. A fan project, not affiliated with or endorsed by Nintendo.
