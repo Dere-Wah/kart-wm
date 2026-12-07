@@ -74,8 +74,11 @@
   .hc:hover, .hc:focus-visible { border-color:#fff; transform:translateY(-2px); }
   .hc span { position:absolute; left:0; right:0; bottom:0; display:flex; justify-content:space-between; align-items:flex-end; gap:8px;
              padding:36px 14px 12px; text-align:left; background:linear-gradient(transparent, rgba(0,0,0,.9)); font:700 18px/1.15 var(--mono); }
-  .hc span small { flex:none; padding:6px 10px; border:1px solid #fff; font:600 14px/1 var(--sans); }
-  .hc:hover span small { background:#fff; color:#000; }
+  .hc span small { flex:none; display:inline-flex; align-items:center; gap:5px; padding:6px 10px;
+                   border:1px solid rgba(255,255,255,.9); background:rgba(0,0,0,.62); backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px);
+                   color:#fff; font:600 11px/1 var(--mono); letter-spacing:.12em; text-transform:uppercase;
+                   transition:background .15s, color .15s, border-color .15s; }
+  .hc:hover span small, .hc:focus-visible span small { background:#fff; color:#000; border-color:#fff; }
   .picker h2 { margin:0; font:600 14px/1 var(--mono); letter-spacing:.12em; text-transform:uppercase; color:#cfcfcf; }
   .courses { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:14px; width:100%; max-width:720px; }
   .course { position:relative; padding:0; border:1px solid var(--faint); background:#000 center/cover; aspect-ratio:4/3; cursor:pointer; overflow:hidden; }
@@ -135,7 +138,7 @@
     #choose { padding:10px 14px; gap:6px; }
     .choosehead { font-size:11px; }
     #chooseBack { font-size:12px; padding:2px 4px; }
-    .homecourses { gap:8px; max-width:260px; } .hc span { padding:20px 8px 6px; font-size:12px; } .hc span small { padding:3px 6px; font-size:10px; }
+    .homecourses { gap:8px; max-width:260px; } .hc span { padding:20px 8px 6px; font-size:12px; } .hc span small { padding:4px 7px; font-size:9px; gap:4px; } .hc span small svg { width:7px; height:8px; }
     .hero { grid-template-columns:1fr; min-height:0; gap:24px; padding:28px 16px 24px; }
     .intro h1 { font-size:32px; }
     .hero { gap:16px; padding-top:18px; }
@@ -310,7 +313,7 @@ function drawHome() {
   const ts = game === "mkds" ? tracksOf("mkds") : [];
   if (game === "mkds" && !trackOf(sel.track).karts.includes(sel.kart)) sel.kart = "mario_1";
   $("homecourses").innerHTML = ts.map(t =>
-    `<button class="hc" data-t="${t.id}" style="background-image:url(assets/previews/${t.id}.jpg)" aria-label="Race on ${t.name}"><span>${t.name}<small>Race ▶</small></span></button>`).join("");
+    `<button class="hc" data-t="${t.id}" style="background-image:url(assets/previews/${t.id}.jpg)" aria-label="Race on ${t.name}"><span>${t.name}<small><svg aria-hidden="true" width="8" height="9" viewBox="0 0 11 12" fill="currentColor"><path d="M1 1l9 5-9 5z"/></svg>Race</small></span></button>`).join("");
   $("homecourses").querySelectorAll(".hc").forEach(b => b.onclick = () => { sel.track = b.dataset.t; start(); });
   if (game === "mkds") $("pick").textContent = "Driver: " + kartName(sel.kart) + " · change";
 }
