@@ -1,5 +1,5 @@
 {
-  "name": "kart-wm-demo",
+  "name": "kart-wm-client",
   "version": "0.1.0",
   "private": true,
   "scripts": {

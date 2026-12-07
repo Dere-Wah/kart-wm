@@ -19,24 +19,24 @@ the Reactor codegen (`@reactor-team/codegen`, the `reactor-codegen` command)
 on it:
 
 ```sh
-# from reactor/, the folder that holds reactor.yaml
+# from demo/, the folder that holds reactor.yaml
 PYTHONPATH=. python -m reactor_runtime.schema --path . --version v0.1.0 \
   --out /tmp/kart-wm-schema.json
 
 reactor-codegen --schema /tmp/kart-wm-schema.json \
-  --standalone --react --output demo/lib/kart_wm/client.ts
+  --standalone --react --output client/lib/kart_wm/client.ts
 ```
 
 Install the runtime release that `build.runtime_version` names, and pass
 `--version` the `model.version` from `reactor.yaml`: the generator stamps it
-into `MODEL_VERSION`, and `tests/test_kart_wm_demo.py` checks both. Render
+into `MODEL_VERSION`, and `tests/test_kart_wm_client.py` checks both. Render
 from the source rather than reading `/schema` off a running container: the
 container does not stamp `model.version` into it.
 
 Then check the app:
 
 ```sh
-cd demo
+cd client
 pnpm typecheck
 pnpm build
 ```

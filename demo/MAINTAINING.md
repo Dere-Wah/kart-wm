@@ -18,7 +18,7 @@ test can read.
 | Reactor Runtime release | `reactor.yaml` `build.runtime_version`, and the install line in the README's Tests section | a new runtime release is wanted |
 | Python dependencies | `requirements.txt` | the root `uv.lock` moves torch or diffusers, or the runtime needs newer ones |
 | CUDA base image | `reactor.yaml` `build.cuda_version` | torch moves to another CUDA major |
-| JS SDK | `demo/package.json` | a new `@reactor-team/js-sdk` release is wanted |
+| JS SDK | `client/package.json` | a new `@reactor-team/js-sdk` release is wanted |
 
 The image fetches `game_wms/` from GitHub at the pinned commit instead of
 copying it from this checkout: the build context is this folder, and the
@@ -54,7 +54,7 @@ version of it. Pin such packages (`tqdm`, `numpy`, `pillow`) to a version
 that index publishes, or the build fails with "no version of ... found".
 torch from PyPI is a CUDA 13.0 build, which `build.cuda_version` matches.
 
-**JS SDK.** Bump `demo/package.json`, then `pnpm install`, `pnpm typecheck`
+**JS SDK.** Bump `client/package.json`, then `pnpm install`, `pnpm typecheck`
 and `pnpm build`. Regenerate the client if the generator's template changed.
 
 ## Changing what a client sees
@@ -73,13 +73,13 @@ client contract. A change to it:
      --out /tmp/kart-wm-schema.json
    ```
 
-3. regenerates the demo's typed client from that schema, as
-   [demo/lib/kart_wm/README.md](./demo/lib/kart_wm/README.md) shows, and
-   updates the demo code that calls it;
+3. regenerates the browser client's typed model client from that schema, as
+   [client/lib/kart_wm/README.md](./client/lib/kart_wm/README.md) shows, and
+   updates the client code that calls it;
 4. updates the README's "Inputs and controls" and "Output and messages", and
-   the demo's legend and README.
+   the client's legend and README.
 
-`tests/test_kart_wm_demo.py` fails while the client is out of date.
+`tests/test_kart_wm_client.py` fails while the client is out of date.
 
 ## Checking a change
 
@@ -89,7 +89,7 @@ Without a GPU, from this folder:
 PYTHONPATH=. python -m pytest tests/ -q
 python -m reactor_runtime.schema --path . --out /tmp/kart-wm-schema.json
 reactor validate
-(cd demo && pnpm install && pnpm typecheck && pnpm build)
+(cd client && pnpm install && pnpm typecheck && pnpm build)
 ```
 
 With a GPU, once per change to the backend, a pin, or the weights layout:
@@ -97,7 +97,7 @@ With a GPU, once per change to the backend, a pin, or the weights layout:
 ```sh
 reactor build
 reactor run --gpus device=0
-(cd demo && pnpm dev)   # connect, drive, reset from the line, pause, resume
+(cd client && pnpm dev)   # connect, drive, reset from the line, pause, resume
 ```
 
 A healthy run loads in about 10 seconds, shows the first frame within a

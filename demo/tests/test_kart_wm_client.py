@@ -1,6 +1,6 @@
-"""The demo's generated client matches the contract the model serves.
+"""The browser client's generated model client matches the contract the model serves.
 
-The client in ``demo/lib/kart_wm/`` is generated from the rendered schema. A
+The client in ``client/lib/kart_wm/`` is generated from the rendered schema. A
 change to a command, a message or ``model.version`` that does not regenerate
 it fails here instead of in the browser.
 """
@@ -17,7 +17,7 @@ from kart_wm import KartWm
 from kart_wm_model import KEYS, START_POSITIONS
 
 MODEL_DIR = Path(__file__).parents[1]
-CLIENT = MODEL_DIR / "demo" / "lib" / "kart_wm"
+CLIENT = MODEL_DIR / "client" / "lib" / "kart_wm"
 MANIFEST = yaml.safe_load((MODEL_DIR / "reactor.yaml").read_text())
 
 

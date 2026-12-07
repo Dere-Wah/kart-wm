@@ -1,4 +1,4 @@
-# kart-wm demo
+# kart-wm browser client
 
 A small [Next.js](https://nextjs.org) app for driving the kart-wm model in the
 browser: the generated race in the middle, the keys the model holds drawn over
@@ -15,7 +15,7 @@ Build the weights folder and start the model as the
 [workspace README](../README.md#run) shows:
 
 ```sh
-cd reactor
+cd demo
 reactor build
 reactor run --gpus device=0
 ```
@@ -23,7 +23,7 @@ reactor run --gpus device=0
 Then start the app:
 
 ```sh
-cd demo
+cd client
 pnpm install
 pnpm dev
 ```

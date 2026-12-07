@@ -1,7 +1,7 @@
-# Agent instructions for `reactor/`
+# Agent instructions for `demo/`
 
-This folder serves the SuperTuxKart model on Reactor and holds a browser demo
-for it. Read [README.md](./README.md) for what it does and
+This folder serves the SuperTuxKart model on Reactor and holds a browser client
+for it (`client/`). Read [README.md](./README.md) for what it does and
 [MAINTAINING.md](./MAINTAINING.md) for every pin and check; this file is the
 short list of rules that a change must not break.
 
@@ -36,16 +36,16 @@ skill states these rules in full.
 - Every source is pinned by full commit, and `reactor.yaml`, `kart_wm.yaml`
   and the README agree on each one.
 - `build.runtime_env` keeps `HF_HUB_OFFLINE: "1"`, and `.dockerignore` keeps
-  `weights/` and `demo/`.
+  `weights/` and `client/`.
 
 ## The client contract
 
 Commands, parameters, messages, descriptions and the track are what clients
 are built against. Change them on purpose only, and in the same change: bump
 `model.version`, diff the rendered schema, regenerate
-`demo/lib/kart_wm/client.ts` and `client.react.tsx` (never edit them by
-hand), and update the README and the demo legend.
-`tests/test_kart_wm_demo.py` fails while the generated client is stale.
+`client/lib/kart_wm/client.ts` and `client.react.tsx` (never edit them by
+hand), and update the README and the client's legend.
+`tests/test_kart_wm_client.py` fails while the generated client is stale.
 
 ## Before you finish
 
@@ -53,10 +53,10 @@ hand), and update the README and the demo legend.
 PYTHONPATH=. python -m pytest tests/ -q
 python -m reactor_runtime.schema --path . --out /tmp/kart-wm-schema.json
 reactor validate
-(cd demo && pnpm typecheck && pnpm build)
+(cd client && pnpm typecheck && pnpm build)
 ```
 
 Say in the PR whether the model was started with `reactor run` and driven from
-the demo; a change to the backend, a pin or the weights layout needs that run.
+the browser client; a change to the backend, a pin or the weights layout needs that run.
 Never print or commit a Hugging Face token, a Reactor API key or a session
 token.
