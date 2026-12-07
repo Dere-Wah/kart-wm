@@ -24,7 +24,6 @@ TRACKS = {
     "yoshi_falls": dict(course="bank_course", cup=[], track=["DOWN"]),
     "moo_moo_farm": dict(course="old_momo_64", cup=["DOWN"], track=["DOWN"]),  # N64, Shell Cup
     "waluigi_pinball": dict(course="pinball_course", cup=["RIGHT"], track=["DOWN", "DOWN"]),  # Flower Cup
-    "luigis_mansion": dict(course="mansion_course", cup=[], track=["DOWN", "DOWN", "DOWN"]),  # Mushroom Cup
     "delfino_square": dict(course="town_course", cup=["RIGHT"], track=["DOWN"]),  # Flower Cup
 }
 

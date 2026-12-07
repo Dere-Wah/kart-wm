@@ -32,6 +32,7 @@ The server sends a JPEG per frame (128 px square; the page stretches it back to 
 closes a session.
 """
 import asyncio
+import hmac
 import io
 import json
 import os
@@ -210,8 +211,11 @@ class PlayerCore:
             hello = await asyncio.wait_for(sock.receive_json(), 10)
         except Exception:
             return await sock.close()
+        if not isinstance(hello, dict):
+            return await sock.close()
         code = os.environ.get("ACCESS_CODE", "")
-        if code and hello.get("code") != code:
+        given = hello.get("code")
+        if code and (not isinstance(given, str) or not hmac.compare_digest(given, code)):
             await sock.send_json({"error": "code"})
             return await sock.close()
         if self.current is not None:  # one race at a time: the newest wins
@@ -229,12 +233,17 @@ class PlayerCore:
         async def receive():
             try:
                 while True:
-                    data = await sock.receive_json()
+                    try:
+                        data = await sock.receive_json()
+                    except ValueError:
+                        continue
+                    if not isinstance(data, dict):
+                        continue
                     last_input[0] = time.time()
-                    if "keys" in data:
+                    if isinstance(data.get("keys"), list):
                         held[:] = ([1 if k else 0 for k in data["keys"]] + [0] * self.n_keys)[:self.n_keys]
-                    if "cmd" in data:
-                        commands.append(str(data["cmd"]))
+                    if isinstance(data.get("cmd"), str):
+                        commands.append(data["cmd"])
             except Exception:
                 pass
 

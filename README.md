@@ -37,6 +37,8 @@ Because the bot's data covers crashes and wrong turns, the model plays those out
 
 ## Quick start
 
+Requires Linux and an NVIDIA GPU with CUDA (see the per-game docs for setup notes).
+
 ```bash
 uv sync                                    # Python 3.10; first run fetches SuperTuxKart's assets
 
@@ -49,7 +51,8 @@ uv run python -m game_wms.tuxkart.web      # play it in the browser (uses runs/b
 ```
 
 Mario Kart DS needs your own dump of the game at `roms/mkds.nds`; see
-[docs/mario-kart-ds.md](docs/mario-kart-ds.md). Training logs to Weights & Biases if you're logged in.
+[docs/mario-kart-ds.md](docs/mario-kart-ds.md). Training logs to Weights & Biases by default
+(pass `--no-wandb` to disable it).
 
 ## Docs
 
@@ -69,6 +72,7 @@ deploy/     export a bundle, the hosted player (Modal), eval, the web page
 
 ## License
 
-MIT, see [LICENSE](LICENSE). This repository is code only: no ROMs, savestates, gameplay
-data or model weights. The MIT license covers the code, not any game or its assets.
-A fan project, not affiliated with or endorsed by Nintendo.
+MIT, see [LICENSE](LICENSE). The vendored `third_party/pystk-data/` package is licensed under
+GPLv3 (see [third_party/pystk-data/LICENSE](third_party/pystk-data/LICENSE)). This repository
+is code only: no ROMs, savestates, gameplay data or model weights. The license covers the code,
+not any game or its assets. A fan project, not affiliated with or endorsed by Nintendo.

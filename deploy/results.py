@@ -25,7 +25,9 @@ from game_wms.sample import generate
 SITE = Path(__file__).parent / "site" / "index.html"
 # Per course: name, held-out data, its single-course model.
 COURSES = {"yoshi_falls": ("Yoshi Falls", "data/mkds_yoshi_latents", "runs/mkds-kart/ckpt.pt"),
-           "moo_moo_farm": ("Moo Moo Farm", "data/mkds_farm_latents", "runs/mkds-farm-kart/ckpt.pt")}
+           "moo_moo_farm": ("Moo Moo Farm", "data/mkds_farm_latents", "runs/mkds-farm-kart/ckpt.pt"),
+           "waluigi_pinball": ("Waluigi Pinball", "data/mkds_pinball_latents", "runs/mkds-pinball-base-100k/ckpt.pt"),
+           "delfino_square": ("Delfino Square", "data/mkds_delfino_latents", "runs/mkds-delfino-base-100k/ckpt.pt")}
 N_CLIPS, N_CTX, N_GEN, AHEAD = 32, 4, 30, (1, 5, 15, 30)
 
 

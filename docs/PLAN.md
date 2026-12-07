@@ -1,5 +1,7 @@
 # tuxkart-wm plan
 
+> Historical design notes from the start of the project (before Mario Kart DS and W&B logging were added). See [README.md](../README.md) and the other files in `docs/` for the current pipeline.
+
 Goal: a playable, action-conditioned video world model of SuperTuxKart's
 **lighthouse** track, trained on a single RTX 6000 Ada (48 GB). You press arrow keys,
 the model generates the next frame, and rollouts stay coherent for minutes rather than

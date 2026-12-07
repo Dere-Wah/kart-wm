@@ -331,7 +331,7 @@ def main():
         print(f"initialized from {args.init} (trained {ck['step']} steps on {ck['args']['clip_len']}-frame clips)")
         del ck
     if args.resume:
-        ck = torch.load(args.resume, map_location="cuda")
+        ck = torch.load(args.resume, map_location="cuda", weights_only=True)
         model.load_state_dict(ck["model"]); ema.load_state_dict(ck["ema"]); opt.load_state_dict(ck["opt"])
         step = ck["step"]
         print(f"resumed from {args.resume} at step {step}")

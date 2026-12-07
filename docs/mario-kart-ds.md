@@ -16,7 +16,11 @@ next to the real footage, with its PSNR.
 ## Data collection
 
 Yoshi Falls in Time Trial, Mario in the B Dasher, through DeSmuME (`py-desmume`). Bring
-your own ROM (USA, AMCE) as `roms/mkds.nds`.
+your own ROM (USA, AMCE) as `roms/mkds.nds`. On Linux, `collect.py` compiles a tiny
+`LD_PRELOAD` shim (`cores.c`) with `gcc` to cap DeSmuME's render threads per worker (pass
+`--emu-threads 0` to skip it). Pass `--track` (`yoshi_falls`, `moo_moo_farm`,
+`waluigi_pinball`, `delfino_square`) to `setup.py`, `collect.py`, and `web.py` for the other
+courses.
 
 ```bash
 uv run python -m game_wms.mkds.setup       # once: menus -> roms/yoshi_falls_tt.dst

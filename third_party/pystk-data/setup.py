@@ -1,4 +1,9 @@
 # -*- coding: utf-8 -*-
+# Based on PySuperTuxKartData from https://github.com/philkr/pystk (GPLv3,
+# copyright Philipp Krähenbühl).
+# Modified 2026-11-27 by Ali Abbas Panju: switched ASSET_URL from HTTP to HTTPS
+# because the upstream server no longer serves plain HTTP. See LICENSE in this
+# directory for the GNU General Public License v3.0.
 import os
 from pathlib import Path
 from setuptools import setup, Extension, Command

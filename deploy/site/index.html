@@ -122,29 +122,6 @@
   .pad button.on small { color:#ccc; }
   @media (pointer:coarse) { body.playing .touch:not(.off) { display:grid; } }
 
-  /* ---- How it works ---- */
-  .article { max-width:1680px; margin:0 auto; padding:40px 24px 80px; border-top:1px solid var(--line); }
-  .article > div { max-width:760px; }
-  .article h2 { margin:56px 0 14px; font:700 20px/1.3 var(--mono); }
-  .article h2:first-child { margin-top:20px; }
-  .article p, .article li { color:#d2d2d2; }
-  .article ul { padding-left:20px; margin:10px 0; }
-  .article li { margin:6px 0; }
-  .article code { font:500 14px var(--mono); color:#fff; }
-  .stats { display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:1px; background:var(--line); border:1px solid var(--line); margin:20px 0; }
-  .stats div { background:#000; padding:16px; }
-  .stats b { display:block; font:700 24px/1.1 var(--mono); color:#fff; }
-  .stats span { font-size:13px; color:var(--muted); }
-  table { width:100%; border-collapse:collapse; margin:18px 0 8px; font:400 14px/1.4 var(--mono); }
-  th, td { padding:9px 10px; border-bottom:1px solid var(--line); text-align:right; white-space:nowrap; }
-  th:first-child, td:first-child { text-align:left; }
-  th { color:var(--muted); font-weight:600; }
-  td.best { color:#fff; font-weight:600; }
-  .tablewrap { overflow-x:auto; }
-  .caption { font-size:13px; color:var(--muted); }
-
-  /* link back to the personal site (absolute, so it also works when run locally) */
-
   @media (max-width:900px) {
     .homehead { display:none; }  /* no room for it above the course tiles on phones */
     .hud { display:none; }  /* the fps/step/buffer readout: clutter on a small screen */
@@ -158,8 +135,6 @@
     .intro .lead { margin-top:10px; font-size:15px; line-height:1.45; }
     .intro .note { margin-top:6px; font-size:13px; }
     .player { max-height:none; }
-    .article { padding:28px 16px 64px; }
-    .stats { grid-template-columns:repeat(2, minmax(0, 1fr)); }
     .drivers { grid-template-columns:repeat(4, minmax(0, 1fr)); }
     .picker { position:fixed; inset:0; z-index:20; padding:20px 16px max(20px, env(safe-area-inset-bottom)); gap:14px; background:rgba(0,0,0,.96); }
   }
@@ -251,8 +226,9 @@ if (params.get("code")) store.set("mkds-code", params.get("code"));
 // the page and /ws. Hosted elsewhere (any static host), set MODAL_PLAY_URL to your Modal
 // deployment's "play" endpoint, which `modal deploy deploy/modal_app.py` prints; ?play=<url> overrides it.
 const MODAL_PLAY_URL = "wss://YOUR-WORKSPACE--mkds-wm-play.modal.run/ws";
-// Local and private-network addresses only (whole hostnames: "10.evil.com" is not 10.x).
-const LOCAL_HOST = /^(localhost|127(\.\d{1,3}){3}|10(\.\d{1,3}){3}|100(\.\d{1,3}){3}|192\.168(\.\d{1,3}){2}|\[::1\])$/;
+// Local and private/CGNAT addresses only (whole hostnames: "10.evil.com" is not 10.x,
+// and only RFC 6598 100.64.0.0/10 is Tailscale/CGNAT, not all of 100.0.0.0/8).
+const LOCAL_HOST = /^(localhost|127(\.\d{1,3}){3}|10(\.\d{1,3}){3}|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])(\.\d{1,3}){2}|172\.(1[6-9]|2\d|3[01])(\.\d{1,3}){2}|192\.168(\.\d{1,3}){2}|\[::1\])$/;
 // ?play=<url> may only point at a local server or this deployment's own: the page sends it the
 // saved access code, so a link must not be able to send that anywhere else.
 const playParam = (() => {
@@ -334,8 +310,9 @@ function show(which) {
   preview.hidden = $("scan").hidden = !canvas.hidden;
   if (!preview.hidden && preview.paused) preview.play().catch(() => {});
 }
-function status(text, { busy = false, buttons = false } = {}) {
-  $("statusText").innerHTML = text; $("spin").hidden = !busy; $("statusBtns").hidden = !buttons; show("status");
+function status(text, { busy = false, buttons = false, html = false } = {}) {
+  if (html) $("statusText").innerHTML = text; else $("statusText").textContent = text;
+  $("spin").hidden = !busy; $("statusBtns").hidden = !buttons; show("status");
 }
 
 // ---- Picker ----
@@ -413,7 +390,7 @@ function connect(retry = 0) {
   session.paused = false; session.frames = 0;
   const cold = !session.warm;
   status(cold ? "Starting the GPU…<br><span class='sub'>The model wakes up when someone presses Play. The first race can take up to a minute to begin.</span>"
-              : "Connecting…", { busy: true });
+              : "Connecting…", { busy: true, html: true });
   const ws = new WebSocket(PLAY_URL);
   session.ws = ws; ws.binaryType = "blob";
   ws.onopen = () => {
@@ -511,7 +488,7 @@ function stop() {
   held.fill(0); document.body.classList.remove("playing");
 }
 function end(text) { stop(); status(text, { buttons: true }); }
-function pause() { stop(); session.paused = true; status("Paused after a minute without input.<br><span class='sub'>Press any key or tap Play again to keep " + (game === "mkds" ? "driving" : "playing") + ". (It frees the GPU in the meantime.)</span>", { buttons: true }); }
+function pause() { stop(); session.paused = true; status("Paused after a minute without input.<br><span class='sub'>Press any key or tap Play again to keep " + (game === "mkds" ? "driving" : "playing") + ". (It frees the GPU in the meantime.)</span>", { buttons: true, html: true }); }
 function resume() { if (!session.racing) connect(); else show(null); }
 function command(cmd) { if (session.ws && session.ws.readyState === 1) session.ws.send(JSON.stringify({ cmd })); }
 function openPicker() { stop(); $("bar").hidden = true; if (game !== "mkds") { show("home"); return; } drawPicker(); show("picker"); }
