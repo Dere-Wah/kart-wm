@@ -1,0 +1,52 @@
+$schema: reactor/v2
+
+model:
+  name: kart-wm
+  version: v0.1.0
+  description: |
+    Drive a SuperTuxKart race on the Lighthouse track that a world model generates frame by frame from the keys you hold.
+  resources:
+    gpu:
+      type: NVIDIA_B200
+      count: 1
+    cpu:
+      request: "2"
+      limit: "6"
+    memory:
+      request: 8Gi
+      limit: 24Gi
+
+runtime:
+  import: kart_wm:KartWm
+  config: kart_wm.yaml
+  # The folder that prepare_weights.py builds. Nothing downloads at runtime.
+  weights_path: ./weights
+  recording:
+    enabled: true
+    chunk_seconds: 4
+    clip_max_seconds: 300
+    video_track: main_video
+    video:
+      codec: h264
+      preset: veryfast
+      crf: 23
+
+build:
+  runtime_version: "3.12.1"
+  python_requirements: requirements.txt
+  # torch 2.14.1 from PyPI is a CUDA 13.0 build.
+  cuda_version: "13.0.2"
+  python_version: "3.12"
+  system_packages:
+    - git
+  runtime_env:
+    # The checkpoints come from the weights folder; nothing downloads at runtime.
+    HF_HUB_OFFLINE: "1"
+  # kart_wm.yaml pins the same revision.
+  run:
+    - >-
+      git init /opt/kart-wm
+      && git -C /opt/kart-wm fetch --depth 1
+      https://github.com/aliabbaspanju/kart-wm.git
+      7dc180c69c187e65e870d09d787707773b3bb786
+      && git -C /opt/kart-wm checkout --detach FETCH_HEAD

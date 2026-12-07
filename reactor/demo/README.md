@@ -1,0 +1,102 @@
+# kart-wm demo
+
+A small [Next.js](https://nextjs.org) app for driving the kart-wm model in the
+browser: the generated race in the middle, the keys the model holds drawn over
+it, buttons to restart and pause, and touch buttons on phones and tablets.
+
+It uses [`@reactor-team/js-sdk`](https://www.npmjs.com/package/@reactor-team/js-sdk)
+with a typed client generated from the model's schema
+([lib/kart_wm/](./lib/kart_wm/README.md)). Connection settings come from the
+environment described in [`.env.example`](./.env.example).
+
+## Run it
+
+Build the weights folder and start the model as the
+[workspace README](../README.md#run) shows:
+
+```sh
+cd reactor
+reactor build
+reactor run --gpus device=0
+```
+
+Then start the app:
+
+```sh
+cd demo
+pnpm install
+pnpm dev
+```
+
+Open [http://localhost:3000](http://localhost:3000) and select **Connect**. A
+race starts at once; hold the arrow keys to drive.
+
+The default model URL is `http://localhost:8080`. Set another when the
+container serves on a different port:
+
+```sh
+cp .env.example .env
+# REACTOR_LOCAL_URL=http://localhost:8090
+```
+
+## Controls
+
+| Keys | Model key | Effect |
+| --- | --- | --- |
+| `↑` / `W` | `up` | Gas |
+| `↓` / `S` | `down` | Brake and reverse |
+| `←` `→` / `A` `D` | `left`, `right` | Steer |
+| `Space` | `drift` | Drift |
+| `N` | `nitro` | Nitro |
+| `F` | `fire` | Use an item |
+| `R` | `rescue` | Back on the track |
+| `Backspace` | — | New race (`reset`) |
+| `P` | — | Pause or resume (`set_paused`) |
+
+A press and a release are one `set_key_state` each; holding a key sends
+nothing more, because the model holds a key until it is released. Leaving the
+tab releases every key, so the kart does not drive on by itself. `reset`
+releases every key on the model; the app sends the keys you still hold again
+once it answers, so you can keep the gas down through a restart.
+
+The on-screen buttons appear on touch screens. Each finger is tracked on its
+own, so gas and steering can be held together.
+
+## Hosted model
+
+Once you have deployed the workspace (`reactor deploy production --weights
+./weights`), give the app an API key and the deployed name:
+
+```sh
+cp .env.example .env
+# REACTOR_API_KEY=rk_...
+# REACTOR_MODEL_NAME=your-org/kart-wm
+```
+
+The key stays on the server. `app/api/token/route.ts` exchanges it for a
+short-lived token scoped to that one model, and the browser connects with the
+token.
+
+## How it works
+
+- `app/page.tsx` reads the environment per request and passes the browser only
+  the mode, the model name and the URL.
+- `components/App.tsx` sets up the SDK's `ReactorProvider`.
+- `components/Workspace.tsx` connects, sends the commands, and keeps the held
+  keys from the model's `state_update` messages, which every viewer of the
+  session receives.
+- `components/useDriveKeys.ts` turns keyboard and touch input into one held
+  set and sends a command for each change.
+- `components/Stage.tsx` shows the `main_video` track; the model draws 128×128
+  frames and the browser scales them up.
+
+A command's answer is read from the awaited call (`await model.reset(...)`
+resolves with `race_restarted`). A refused command resolves `undefined` and
+its error arrives as the SDK's `lastError`, which the app shows as a toast.
+
+## Checks
+
+```sh
+pnpm typecheck
+pnpm build
+```
