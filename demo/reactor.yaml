@@ -26,10 +26,11 @@ runtime:
   import: kart_wm:KartWm
   model_server:
     import: kart_wm_server:KartWmServer
-    # Races per step, one row each, which also sets the session count. 20 on
-    # a B200, 14 on an RTX PRO 6000 (gpu.type NVIDIA_RTX6000_PRO), 1 for a
-    # single session on any GPU. See "Sizing" in the README before changing it.
-    max_batch: 20
+    # Races per step, one row each, which also sets the session count. 14
+    # fits an RTX PRO 6000 (gpu.type NVIDIA_RTX6000_PRO) and leaves headroom
+    # on a B200, which holds 20; 1 is a single session on any GPU. See
+    # "Sizing" in the README before changing it.
+    max_batch: 14
     # A step closes as soon as every live session has a request waiting; the
     # window only runs out while a session is paused or has no client. The
     # window counts from the first request's arrival, so a window shorter than a

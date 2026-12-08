@@ -1,7 +1,7 @@
 """Load every session of a local instance at once and report the frames each one gets.
 
     pip install reactor-sdk==1.15.0
-    python load_test.py 20            # sessions 0 to 19 of serve_local.sh
+    python load_test.py 14            # sessions 0 to 13 of serve_local.sh
 
 Run it on the machine that runs ``serve_local.sh``. Each session gets its own
 process and Python SDK client over WebRTC: it connects to port BASE_PORT+i,
