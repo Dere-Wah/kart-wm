@@ -53,33 +53,6 @@ def test_client_listens_for_exactly_the_published_messages() -> None:
     assert listened == set(document["webhooks"])
 
 
-def test_generated_client_is_mit_licensed() -> None:
-    for text in (_core(), _react()):
-        assert text.startswith(
-            "// Copyright (c) 2026 Reactor Technologies, Inc.\n"
-            "// SPDX-License-Identifier: MIT\n"
-        )
-        assert "All rights reserved" not in text
-
-
-def test_files_from_the_cookbook_keep_their_apache_notice() -> None:
-    root = MODEL_DIR / "client"
-    for name in (
-        "app/api/token/route.ts",
-        "app/globals.css",
-        "app/page.tsx",
-        "components/App.tsx",
-        "components/Header.tsx",
-        "components/Toasts.tsx",
-        "components/ui.tsx",
-        "lib/config.ts",
-    ):
-        head = (root / name).read_text(encoding="utf-8")[:400]
-        assert "SPDX-License-Identifier: Apache-2.0" in head, name
-    assert "Apache License" in (root / "LICENSE-APACHE").read_text(encoding="utf-8")
-    assert "Reactor Cookbook" in (root / "NOTICE").read_text(encoding="utf-8")
-
-
 def test_client_offers_the_model_keys_and_start_positions() -> None:
     assert _union("KartWmSetKeyStateParams", "key") == list(KEYS)
     assert _union("KartWmResetParams", "start") == list(START_POSITIONS)

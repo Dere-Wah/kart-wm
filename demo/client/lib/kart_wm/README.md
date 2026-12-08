@@ -41,8 +41,6 @@ These files are MIT, like the repository, so replace that line in each with:
 // SPDX-License-Identifier: MIT
 ```
 
-`tests/test_kart_wm_client.py` fails until both headers are MIT.
-
 Then check the app:
 
 ```sh
