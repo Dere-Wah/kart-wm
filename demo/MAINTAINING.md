@@ -18,7 +18,7 @@ test can read.
 | Reactor Runtime release | `reactor.yaml` `build.runtime_version`, and the install line in the README's Tests section | a new runtime release is wanted |
 | Python dependencies | `requirements.txt` | the root `uv.lock` moves torch or diffusers, or the runtime needs newer ones |
 | CUDA base image | `reactor.yaml` `build.cuda_version` | torch moves to another CUDA major |
-| Sessions per instance and GPU | `reactor.yaml` `runtime.model_server.max_batch`, `batch_window` and `model.resources.gpu.type` | the GPU changes, or the step time does; see [Changing the size](#changing-the-size) |
+| Sessions per instance | `reactor.yaml` `runtime.model_server.max_batch` and `batch_window`; the GPU is the deploy's `--gpu`, not a manifest key | the GPU changes, or the step time does; see [Changing the size](#changing-the-size) |
 | JS SDK | `client/package.json` | a new `@reactor-team/js-sdk` release is wanted |
 
 The image fetches `game_wms/` from GitHub at the pinned commit instead of
@@ -143,8 +143,10 @@ short: `max_batch` sets the rows, the largest graph and the session count;
 set it to the largest count whose `bench.py` step is at most about 58 ms, and
 to exactly the number of sessions an instance runs, because a step pays for
 the smallest graph that holds its sessions. `max_batch: 1` serves one session
-in about 1.7 GB on any CUDA 13 GPU. Set `model.resources.gpu.type` with it,
-and update the Sizing table when you measure a new GPU.
+in about 1.7 GB on any CUDA 13 GPU. Deploy with `--gpu` set to the GPU the
+count was measured on, and update the Sizing table when you measure a new GPU.
+`reactor.yaml` carries no `model.resources.gpu`, `cpu` or `memory`: a deploy
+takes the GPU from `--gpu` and sizes CPU and memory from it.
 
 Keep `batch_window` longer than a step. The runtime counts the window from a
 batch's first request, and a shorter window can let the sessions settle into

@@ -5,31 +5,22 @@ model:
   version: v0.1.0
   description: |
     Drive a SuperTuxKart race on the Lighthouse track that a world model generates frame by frame from the keys you hold.
+  # The GPU is chosen at deploy time: reactor deploy <env> --gpu NVIDIA_RTX6000_PRO.
   resources:
-    gpu:
-      type: NVIDIA_B200
-      count: 1
     sessions:
       # No count: the CLI sets it to runtime.model_server.max_batch, so every
       # session runtime has a row in the batch.
       shared_memory:
         input: 64Ki  # a step's keys and, on a new race, its start
         output: 256Ki  # a step's 128x128 frame: 48 KiB
-    cpu:
-      request: "2"
-      limit: "6"
-    memory:
-      request: 8Gi
-      limit: 24Gi
 
 runtime:
   import: kart_wm:KartWm
   model_server:
     import: kart_wm_server:KartWmServer
     # Races per step, one row each, which also sets the session count. 14
-    # fits an RTX PRO 6000 (gpu.type NVIDIA_RTX6000_PRO) and leaves headroom
-    # on a B200, which holds 20; 1 is a single session on any GPU. See
-    # "Sizing" in the README before changing it.
+    # fits an RTX PRO 6000 and leaves headroom on a B200, which holds 20; 1 is
+    # a single session on any GPU. See "Sizing" in the README before changing it.
     max_batch: 14
     # A step closes as soon as every live session has a request waiting; the
     # window only runs out while a session is paused or has no client. The

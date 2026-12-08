@@ -47,8 +47,13 @@ the weights folder, so a new instance downloads nothing:
 
 ```sh
 reactor build
-reactor deploy production --weights ./weights
+reactor deploy production --weights ./weights --gpu NVIDIA_RTX6000_PRO
 ```
+
+`reactor.yaml` names no GPU: a deploy picks it with `--gpu`, and later deploys
+keep it until `--gpu` changes it. A new project deploys to CPU without the
+flag. `reactor gpu list` lists the types; pick a `max_batch` that fits the GPU
+([Sizing](#sizing-from-one-session-to-a-full-gpu)).
 
 `reactor run` starts one container and no model server, so it cannot run this
 folder. `serve_local.sh` runs an instance on one machine the way a deployment
@@ -176,7 +181,7 @@ into groups that take turns: at 20 ms, 20 sessions on a B200 ran at 12.4 fps.
 number of rows the model holds, the largest CUDA graph, and the number of
 sessions an instance serves. Measured live, with one client per session:
 
-| GPU | `model.resources.gpu.type` | `max_batch` | Step | GPU busy | fps each |
+| GPU | `reactor deploy --gpu` | `max_batch` | Step | GPU busy | fps each |
 | --- | --- | --- | --- | --- | --- |
 | B200 | `NVIDIA_B200` | 20 | 58.5 ms | 88% | 15.0 |
 | RTX PRO 6000 Blackwell | `NVIDIA_RTX6000_PRO` | 14, the default | 57.7 ms | 87% | 15.0 |
@@ -185,8 +190,8 @@ sessions an instance serves. Measured live, with one client per session:
 **One session**, on a small GPU or to try the model: set `max_batch: 1`. The
 model server then holds one row and captures one graph, about 1.7 GB of GPU
 memory against 5.5 GB at 20. `./serve_local.sh /weights` starts session 0 on
-port 8080, and a deployment serves one session per instance. To deploy, also
-set `model.resources.gpu.type` to the GPU.
+port 8080, and a deployment serves one session per instance. To deploy, pass
+the GPU with `--gpu`.
 
 **Fewer sessions for one run**, without editing a file:
 `./serve_local.sh /weights 1`. Session 0 then steps alone, as fast as at
@@ -202,9 +207,9 @@ graphs in memory.
    that holds its sessions, and spare rows cost the same as busy ones: on an
    RTX PRO 6000, 14 sessions on `max_batch: 16` step in 64.8 ms and get
    14.4 fps; on `max_batch: 14`, 57.7 ms and 15.0 fps.
-4. Set `model.resources.gpu.type`, then check the count live: run
-   `serve_local.sh` and `python load_test.py <count>` on the same machine.
-   Each session must get 15.0 fps.
+4. Check the count live: run `serve_local.sh` and
+   `python load_test.py <count>` on the same machine. Each session must get
+   15.0 fps. Then deploy with `--gpu` set to that GPU.
 
 Keep `batch_window` above the step time. If a single race steps slower than
 66.7 ms, the GPU cannot play in real time, and the race plays below 15 fps.

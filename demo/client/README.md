@@ -72,7 +72,8 @@ own, so gas and steering can be held together.
 ## Hosted model
 
 Once you have deployed the workspace (`reactor deploy production --weights
-./weights`), give the app an API key and the deployed name:
+./weights --gpu NVIDIA_RTX6000_PRO`), give the app an API key and the
+deployed name:
 
 ```sh
 cp .env.example .env

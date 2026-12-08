@@ -52,7 +52,10 @@ skill states the split in full.
 - `runtime.model_server.max_batch` sets the rows, the largest CUDA graph and
   the sessions per instance. Set it to exactly the sessions an instance runs,
   and only to a count whose `bench.py` step is at most about 58 ms on the GPU
-  `model.resources.gpu.type` names. `max_batch: 1` is one session on any GPU.
+  the deploy's `--gpu` names. `max_batch: 1` is one session on any GPU.
+- The GPU is chosen with `reactor deploy --gpu`. Do not add
+  `model.resources.gpu`, `cpu` or `memory` to `reactor.yaml`; a deploy does
+  not apply them.
 - Keep `batch_window` longer than a step.
 - A new GPU or a new count updates the Sizing table in the README.
 
