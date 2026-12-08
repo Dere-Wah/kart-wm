@@ -33,6 +33,10 @@ pnpm dev
 Open [http://localhost:3000](http://localhost:3000) and select **Connect**. A
 race starts at once; hold the arrow keys to drive.
 
+On a small GPU, or to run one race only, start a single session instead:
+`./serve_local.sh /weights 1`, or `max_batch: 1` in `reactor.yaml` (see
+[Sizing](../README.md#sizing-from-one-session-to-a-full-gpu)).
+
 The default model URL is `http://localhost:8080`, session 0 of the instance.
 Each session runtime serves one session, so to drive a second race in the
 same batch, run a second copy of the app pointed at session 1:
