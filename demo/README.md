@@ -123,6 +123,10 @@ a fake model and the model half with the GPU work faked.
 
 ## License
 
-The adapter and the browser client are MIT, like the rest of this repository. The
+The adapter and the browser client are MIT, like the rest of this repository,
+except the client files taken from the Apache-2.0
+[Reactor Cookbook](https://github.com/reactor-team/reactor-cookbook): each
+carries an Apache-2.0 notice at its top, and `client/LICENSE-APACHE` and
+`client/NOTICE` hold the license and the notice it requires. The
 weights are CC BY-SA 4.0, because the model reproduces SuperTuxKart's artwork;
 SuperTuxKart is © the SuperTuxKart team.

@@ -100,3 +100,13 @@ its error arrives as the SDK's `lastError`, which the app shows as a toast.
 pnpm typecheck
 pnpm build
 ```
+
+## License
+
+MIT, like the rest of this repository, except the files taken from the
+Apache-2.0 [Reactor Cookbook](https://github.com/reactor-team/reactor-cookbook)
+demo, which keep their Apache-2.0 notice at the top: `app/api/token/route.ts`,
+`app/globals.css`, `app/page.tsx`, `components/App.tsx`,
+`components/Header.tsx`, `components/Toasts.tsx`, `components/ui.tsx` and
+`lib/config.ts`. [LICENSE-APACHE](./LICENSE-APACHE) and [NOTICE](./NOTICE) hold
+the license text and the notice it requires.

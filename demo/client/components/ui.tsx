@@ -1,3 +1,10 @@
+// Copyright 2026 Reactor Technologies, Inc.
+// SPDX-License-Identifier: Apache-2.0
+// From the Reactor Cookbook demo at models/echo-wm/demo in
+// https://github.com/reactor-team/reactor-cookbook, modified for kart-wm.
+// Licensed under the Apache License, Version 2.0: see LICENSE-APACHE and
+// NOTICE in demo/client/.
+
 "use client";
 
 import type { ReactNode } from "react";

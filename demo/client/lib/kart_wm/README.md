@@ -33,6 +33,16 @@ into `MODEL_VERSION`, and `tests/test_kart_wm_client.py` checks both. Render
 from the source rather than reading `/schema` off a running container: the
 container does not stamp `model.version` into it.
 
+The generator writes a proprietary copyright line at the top of both files.
+These files are MIT, like the repository, so replace that line in each with:
+
+```ts
+// Copyright (c) 2026 Reactor Technologies, Inc.
+// SPDX-License-Identifier: MIT
+```
+
+`tests/test_kart_wm_client.py` fails until both headers are MIT.
+
 Then check the app:
 
 ```sh
