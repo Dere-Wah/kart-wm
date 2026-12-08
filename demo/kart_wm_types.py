@@ -66,4 +66,4 @@ class KartWmState(InputState):
     _pressed_keys: frozenset[str] = frozenset()
     _world_id: int = 0
     _applied_world_id: int | None = None
-    _pending_start: KartWmStart | None = None
+    _race_start: KartWmStart | None = None

@@ -17,7 +17,9 @@ Build the weights folder and start the model as the
 ```sh
 cd demo
 reactor build
-reactor run --gpus device=0
+docker run --rm --gpus device=0 --network host --shm-size 4g \
+  -v "$PWD/weights:/weights:ro" --entrypoint bash reactor-local/demo:dev \
+  -c 'cd /app && ./serve_local.sh /weights'
 ```
 
 Then start the app:
@@ -31,12 +33,13 @@ pnpm dev
 Open [http://localhost:3000](http://localhost:3000) and select **Connect**. A
 race starts at once; hold the arrow keys to drive.
 
-The default model URL is `http://localhost:8080`. Set another when the
-container serves on a different port:
+The default model URL is `http://localhost:8080`, session 0 of the instance.
+Each session runtime serves one session, so to drive a second race in the
+same batch, run a second copy of the app pointed at session 1:
 
 ```sh
 cp .env.example .env
-# REACTOR_LOCAL_URL=http://localhost:8090
+# REACTOR_LOCAL_URL=http://localhost:8081
 ```
 
 ## Controls

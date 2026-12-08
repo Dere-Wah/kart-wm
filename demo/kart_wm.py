@@ -5,10 +5,15 @@ generates one frame of a SuperTuxKart race on the Lighthouse track from the
 keys the client holds; no game engine runs. A race starts from one second of
 real driving taken from a held-out drive, and the first frame a client sees is
 the last of those real frames.
+
+Each session runtime serves one session. Under ``self._engine`` it holds a
+:class:`ModelClient` to the instance's model server (``kart_wm_server.py``),
+which steps every session's race in one batch.
 """
 
 from __future__ import annotations
 
+import asyncio
 from pathlib import Path
 
 import numpy as np
@@ -22,17 +27,16 @@ from reactor_runtime import (
     connected,
     disconnected,
     event,
-    get_weights_path,
     session_ended,
     session_started,
 )
 from reactor_runtime.log import get_logger
+from reactor_runtime.model_server import ModelClient, ResetRequired
 
 from kart_wm_model import (
     KEYS,
     START_POSITIONS,
     KartWmInput,
-    KartWmModel,
     KartWmResult,
     KartWmStart,
 )
@@ -61,28 +65,31 @@ class KartWm(ReactorApp):
 
     def __init__(self) -> None:
         super().__init__()
-        self._engine = KartWmModel()
+        # How many starting points each position offers, as the model last reported.
         self._starts: dict[str, int] = {}
         self._rng = np.random.default_rng()
 
     def load(self, config_path: Path | None) -> None:
-        """Load the world model and learn how many starting points it offers."""
-        setup = self._engine.load(config_path, get_weights_path())
-        self._starts = setup.starts
-        logger.info(
-            "kart-wm ready", checkpoint_step=setup.checkpoint_step, starts=setup.starts
+        """Connect to the instance's model server, which holds the weights for every session.
+
+        A lost model server ends this session runtime, and the deployment
+        starts it again.
+        """
+        self._engine: ModelClient[KartWmInput, KartWmResult] = ModelClient.connect(
+            on_lost=self.crash
         )
 
     @session_started
-    def _start_session(self) -> None:
-        """Queue the session's first race, anywhere on the lap."""
+    async def _start_session(self) -> None:
+        """Empty this session's row on the model server and queue its first race."""
+        await asyncio.to_thread(self._engine.reset)
         self._queue_race("anywhere")
 
     @session_ended
-    def _end_session(self) -> None:
-        """Drop the race so the next session starts from a clean model."""
-        self._engine.reset()
+    async def _end_session(self) -> None:
+        """Drop the race so the row holds nothing for the next session."""
         self.output.flush()
+        await asyncio.to_thread(self._engine.reset)
 
     @connected
     async def _connected(self, client: ClientInfo) -> None:
@@ -152,7 +159,7 @@ class KartWm(ReactorApp):
         ),
     ) -> RaceRestarted:
         """Queue a new race and return where it begins."""
-        if not self._starts.get(start):
+        if self._starts and not self._starts.get(start):
             raise CommandError("no_start", f"No held-out drive starts at {start!r}.")
         self._queue_race(start)
         await self.send(self._state_update())
@@ -165,23 +172,31 @@ class KartWm(ReactorApp):
         fresh = self.state._world_id != self.state._applied_world_id
         return KartWmInput(
             world_id=self.state._world_id,
-            start=self.state._pending_start if fresh else None,
+            start=self.state._race_start if fresh else None,
             keys=self.state._pressed_keys,
         )
 
     def generate(self, input: KartWmInput) -> KartWmResult:
-        """Forward one step to the model half."""
-        return self._engine.generate(input)
+        """One step of the race. The model server does the work, with the other sessions' steps."""
+        return self._engine.step(input)
 
-    async def process_output(self, outcome: StepOutcome) -> KartWmOutput:
+    async def process_output(self, outcome: StepOutcome) -> KartWmOutput | None:
         """Record which race the model holds and publish its frame."""
+        if isinstance(outcome.error, ResetRequired):
+            # The model server holds no race for this session: the reset at the
+            # session's start did not finish. Reset now; the next step starts the
+            # race again from its start.
+            await asyncio.to_thread(self._engine.reset)
+            self.state._applied_world_id = None
+            return None
         if outcome.error is not None:
             # process_input() always carries the start of a new race, so the model
-            # raises nothing a client can repair: this is a bug or a GPU fault.
+            # raises nothing a client can repair: this is a bug, a GPU fault the
+            # model server reports as unhealthy, or a lost model server.
             raise outcome.error
         result: KartWmResult = outcome.result
         self.state._applied_world_id = result.world_id
-        self.state._pending_start = None
+        self._starts = result.starts
         return KartWmOutput(main_video=result.frame)
 
     def _queue_race(self, position: str) -> None:
@@ -189,9 +204,9 @@ class KartWm(ReactorApp):
         self.output.flush()
         self.state._pressed_keys = frozenset()
         self.state._world_id += 1
-        self.state._pending_start = KartWmStart(
+        self.state._race_start = KartWmStart(
             position=position,
-            index=int(self._rng.integers(self._starts[position])),
+            draw=int(self._rng.integers(2**31)),
             seed=int(self._rng.integers(2**31)),
         )
 

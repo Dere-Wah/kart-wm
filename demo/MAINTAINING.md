@@ -18,6 +18,7 @@ test can read.
 | Reactor Runtime release | `reactor.yaml` `build.runtime_version`, and the install line in the README's Tests section | a new runtime release is wanted |
 | Python dependencies | `requirements.txt` | the root `uv.lock` moves torch or diffusers, or the runtime needs newer ones |
 | CUDA base image | `reactor.yaml` `build.cuda_version` | torch moves to another CUDA major |
+| Sessions per instance | `reactor.yaml` `runtime.model_server.max_batch` and `batch_window` | the GPU changes, or the step time does; see [below](#changing-how-many-sessions-an-instance-serves) |
 | JS SDK | `client/package.json` | a new `@reactor-team/js-sdk` release is wanted |
 
 The image fetches `game_wms/` from GitHub at the pinned commit instead of
@@ -38,7 +39,7 @@ matching the eight keys the contract publishes.
 
 **Checkpoint.** Set the new revision in `kart_wm.yaml`, rebuild the weights
 folder with `prepare_weights.py`, and start the model once with
-`reactor run`. A checkpoint with a window other than 16 frames, or another key
+`serve_local.sh`. A checkpoint with a window other than 16 frames, or another key
 count, stops `load()` with an error; the CUDA graphs are captured for exactly
 15 past frames and 8 keys. A change to the files the folder holds, or to
 where `load()` reads them, is at least a minor `model.version` bump, because a
@@ -96,14 +97,35 @@ With a GPU, once per change to the backend, a pin, or the weights layout:
 
 ```sh
 reactor build
-reactor run --gpus device=0
+docker run --rm --gpus device=0 --network host --shm-size 4g \
+  -v "$PWD/weights:/weights:ro" --entrypoint bash reactor-local/demo:dev \
+  -c 'cd /app && ./serve_local.sh /weights'
 (cd client && pnpm dev)   # connect, drive, reset from the line, pause, resume
 ```
 
 A healthy run loads in about 10 seconds, shows the first frame within a
 second of connecting, and holds 15 fps with no dropped frames. Connect a
-second time to the same container: the second session must behave like the
-first.
+second time to the same session runtime: the second session must behave like
+the first. Then load every session at once, with one client per session
+runtime holding a key, and check each still receives 15 fps; the model
+server logs the sessions per step and the step time every 10 seconds.
+
+## Changing how many sessions an instance serves
+
+`runtime.model_server.max_batch` sets the rows the model holds, the batch
+sizes the CUDA graphs are captured for, and, with no explicit
+`model.resources.sessions.count`, the session count. A step that is longer
+than a frame period (66.7 ms) slows every session below 15 fps, so time the
+batch on the GPU it will run on before raising it:
+
+```sh
+python bench.py --weights /weights 1 8 16 20 24
+```
+
+Keep `batch_window` longer than a step. The runtime counts the window from a
+batch's first request, and a shorter window lets the sessions settle into
+groups that take turns, each step half full; at a window of 20 ms, 20
+sessions on a B200 ran at 12.4 fps instead of 15.
 
 ## Things that look wrong but are not
 

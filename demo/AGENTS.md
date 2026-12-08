@@ -7,19 +7,30 @@ short list of rules that a change must not break.
 
 ## The two halves stay apart
 
-- `kart_wm.py` is the application half. It owns the commands, the lifecycle
-  hooks and the three step hooks. `process_input()` refuses a step with
-  `ApplicationError`; `generate()` is one line that forwards to the model half;
-  `process_output()` maps the result to `main_video` and re-raises a model
+- `kart_wm.py` is the application half, one per session runtime. It owns the
+  commands, the lifecycle hooks and the three step hooks, and reaches the
+  model through a `ModelClient` held as `self._engine`. `process_input()`
+  refuses a step with `ApplicationError`; `generate()` is one line that
+  forwards to the model server; `process_output()` maps the result to `main_video` and re-raises a model
   error. A command refuses with `CommandError(code, message)` and names every
   code in its description.
 - `kart_wm_model.py`, `kart_wm_backend.py` and `kart_wm_assets.py` are the
   model half. They import nothing from `reactor_runtime`; a test checks it.
   New information reaches the model only through `KartWmInput`, and the
   application reads the model only through `KartWmResult`.
+- `kart_wm_server.py` is the model server adapter, once per instance. It loads
+  the model with `max_batch` rows, gives each slot its row, refuses a slot
+  beyond the batch, and latches an engine failure into `health()`. It holds
+  no client logic.
+- The model half holds one race per row and steps every asking row in one
+  call. A row that cannot step fails alone with `NoStart`; the others step.
+  Rows never read each other's state, and each row draws its noise from its
+  own generator.
 - A new race is a new `world_id` on the input. Its `KartWmStart` rides on the
-  input only until a result reports that id applied. `reset()` takes no
-  arguments and only the application calls it.
+  input until a result reports that id applied. The model's `reset(row)`
+  empties one row: the model server calls it when a slot opens or closes, and
+  the application empties its own row with `ModelClient.reset()`, at session
+  start and end and after `ResetRequired`.
 - GPU tensors never live on `KartWmState`; it holds keys, ids and a start.
 
 The runtime's
@@ -56,7 +67,9 @@ reactor validate
 (cd client && pnpm typecheck && pnpm build)
 ```
 
-Say in the PR whether the model was started with `reactor run` and driven from
-the browser client; a change to the backend, a pin or the weights layout needs that run.
+Say in the PR whether the model was started with `serve_local.sh` and driven
+from the browser client, and whether every session was loaded at once; a
+change to the backend, a pin, the weights layout or `max_batch` needs that
+run.
 Never print or commit a Hugging Face token, a Reactor API key or a session
 token.

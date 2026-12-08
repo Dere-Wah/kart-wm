@@ -93,7 +93,7 @@ def test_model_load_stops_before_the_gpu_without_weights(
     monkeypatch.setattr("kart_wm_model.check_source", lambda config: tmp_path)
 
     with pytest.raises(FileNotFoundError, match="prepare_weights.py"):
-        KartWmModel().load(MODEL_DIR / "kart_wm.yaml", tmp_path / "weights")
+        KartWmModel().load(MODEL_DIR / "kart_wm.yaml", tmp_path / "weights", rows=1)
 
 
 def test_prepare_builds_the_folder_that_the_check_accepts(
